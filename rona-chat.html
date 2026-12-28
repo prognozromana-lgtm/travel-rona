@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RONA Chat — мессенджер</title>
+<!-- Библиотеки Firebase: нужны для реальных сообщений между людьми.
+     Без них страница автоматически работает в демо-режиме. -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<style>
+:root{
+  --accent:#2AABEE; --accent-dark:#229ED9; --bg:#eef2f5;
+  --panel:#ffffff; --text:#1c2733; --muted:#708496;
+  --border:#e2e8ee; --own-grad:linear-gradient(135deg,#2AABEE,#229ED9);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font-family:'PT Sans',Arial,sans-serif;font-size:16px;color:var(--text);background:var(--bg)}
+.hidden{display:none!important}
+button{font:inherit;cursor:pointer;border:none;background:none;color:inherit;padding:0}
+input{font:inherit;outline:none}
+svg{display:block}
+
+/* ---------- экран входа ---------- */
+#login{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px;
+  background:linear-gradient(160deg,#d7ecf8,#eef2f5 55%,#f6f8fa)}
+.login-card{background:#fff;border-radius:18px;box-shadow:0 10px 34px rgba(28,39,51,.14);
+  padding:38px 34px;max-width:430px;width:100%;text-align:center}
+.login-logo{margin:0 auto 14px;width:84px;height:84px}
+.login-card h1{margin:0 0 4px;font-size:28px}
+.login-sub{margin:0 0 22px;color:var(--muted)}
+.warn{background:#fff6e0;border:1px solid #f0dfa8;border-radius:10px;padding:10px 14px;
+  font-size:14px;color:#7a5c14;text-align:left;margin-bottom:18px}
+.login-card label,.label2{display:block;text-align:left;font-size:14px;color:var(--muted);margin:0 0 6px 2px}
+#nameInput{width:100%;padding:12px 14px;border:1.5px solid var(--border);border-radius:10px;margin-bottom:18px}
+#nameInput:focus{border-color:var(--accent)}
+#palette{display:flex;gap:10px;justify-content:flex-start;margin:0 0 22px 2px}
+.swatch{width:30px;height:30px;border-radius:50%;border:3px solid transparent;transition:transform .15s}
+.swatch:hover{transform:scale(1.12)}
+.swatch.sel{border-color:#1c2733}
+#loginBtn{width:100%;padding:13px;border-radius:10px;color:#fff;font-size:17px;background:var(--own-grad);
+  transition:filter .15s}
+#loginBtn:hover{filter:brightness(1.06)}
+
+/* ---------- каркас приложения ---------- */
+#app{display:flex;height:100%}
+#sidebar{width:350px;min-width:280px;background:var(--panel);border-right:1px solid var(--border);
+  display:flex;flex-direction:column}
+.side-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 10px}
+.side-title{font-size:20px;font-weight:bold;color:var(--accent-dark)}
+.icon-btn{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+.icon-btn:hover{background:#f0f4f7;color:var(--accent-dark)}
+.search-wrap{display:flex;align-items:center;gap:8px;margin:0 12px 10px;padding:9px 12px;
+  background:#f0f4f7;border-radius:10px;color:var(--muted)}
+#search{flex:1;border:none;background:transparent}
+#chatList{flex:1;overflow-y:auto;padding:2px 6px}
+.chat-item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px;border-radius:12px}
+.chat-item:hover{background:#f2f6f9}
+.chat-item.active{background:#e7f3fb}
+.avatar{width:46px;height:46px;border-radius:50%;color:#fff;display:flex;align-items:center;
+  justify-content:center;font-size:19px;font-weight:bold;flex-shrink:0}
+.c0{background:#E17076}.c1{background:#7BC862}.c2{background:#E5CA77;color:#5c4a00}
+.c3{background:#65AADD}.c4{background:#A695E7}.c5{background:#EE7AAE}
+.chat-mid{flex:1;min-width:0}
+.chat-name{font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-preview{font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-time{font-size:12px;color:var(--muted);align-self:flex-start;margin-top:4px}
+.side-foot{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--border)}
+.me-info{flex:1;min-width:0}
+.me-name{font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.me-status{font-size:13px;color:var(--accent-dark)}
+
+/* ---------- окно чата ---------- */
+#chatArea{flex:1;position:relative;display:flex;background:linear-gradient(160deg,#d9e6ee,#eaf0f4)}
+#chatEmpty{margin:auto;color:var(--muted);font-size:17px}
+#chatWindow{display:flex;flex-direction:column;width:100%}
+.chat-head{display:flex;align-items:center;gap:12px;padding:9px 16px;background:var(--panel);
+  border-bottom:1px solid var(--border);flex-shrink:0}
+#backBtn{display:none}
+.chat-name{font-weight:bold;font-size:17px}
+.chat-desc{font-size:13px;color:var(--muted)}
+#messages{flex:1;overflow-y:auto;padding:18px 5%;display:flex;flex-direction:column;gap:2px}
+.day{align-self:center;background:rgba(28,39,51,.28);color:#fff;font-size:13px;
+  padding:4px 12px;border-radius:12px;margin:12px 0 6px}
+.msg{max-width:62%;padding:7px 12px 5px;border-radius:14px;box-shadow:0 1px 1px rgba(28,39,51,.10)}
+.msg.own{align-self:flex-end;background:var(--own-grad);color:#fff;border-bottom-right-radius:4px}
+.msg.other{align-self:flex-start;background:#fff;border-bottom-left-radius:4px}
+.msg-name{font-size:13px;font-weight:bold;color:var(--accent-dark);margin-bottom:1px}
+.msg.own .msg-name{color:#d9f2ff}
+.msg-text{white-space:pre-wrap;word-break:break-word;line-height:1.35}
+.msg-time{font-size:11px;text-align:right;margin-top:2px;color:rgba(28,39,51,.35)}
+.msg.own .msg-time{color:rgba(255,255,255,.75)}
+#msgForm{display:flex;gap:8px;align-items:flex-end;padding:12px 5%;background:transparent;flex-shrink:0}
+#msgInput{flex:1;resize:none;padding:12px 16px;border:none;border-radius:14px;max-height:140px;
+  box-shadow:0 1px 2px rgba(28,39,51,.12)}
+#sendBtn{width:48px;height:48px;border-radius:50%;background:var(--own-grad);color:#fff;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;transition:filter .15s}
+#sendBtn:hover{filter:brightness(1.08)}
+
+/* ---------- телефон ---------- */
+@media (max-width:768px){
+  #sidebar{width:100%;min-width:0}
+  #chatArea{position:absolute;inset:0;transform:translateX(100%);transition:transform .2s}
+  body.chat-open #chatArea{transform:none}
+  #backBtn{display:flex}
+  .msg{max-width:82%}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div id="login">
+  <div class="login-card">
+    <svg class="login-logo" viewBox="0 0 100 100" aria-hidden="true">
+      <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#2AABEE"/><stop offset="1" stop-color="#229ED9"/>
+      </linearGradient></defs>
+      <circle cx="50" cy="50" r="48" fill="url(#lg)"/>
+      <path d="M22 48 L74 30 L60 72 L46 58 L38 66 L38 52 Z" fill="#fff" opacity=".95"/>
+    </svg>
+    <h1>RONA Chat</h1>
+    <p class="login-sub">Мессенджер в стиле Telegram</p>
+    <div id="configWarn" class="warn hidden"></div>
+    <label for="nameInput">Ваше имя</label>
+    <input id="nameInput" maxlength="24" placeholder="Например, Роман">
+    <p class="label2">Цвет аватара</p>
+    <div id="palette"></div>
+    <button id="loginBtn">Войти в чат</button>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <aside id="sidebar">
+    <header class="side-head">
+      <div class="side-title">RONA Chat</div>
+      <button id="renameBtn" class="icon-btn" title="Сменить имя">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+        </svg>
+      </button>
+    </header>
+    <div class="search-wrap">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+      </svg>
+      <input id="search" placeholder="Поиск чатов">
+    </div>
+    <nav id="chatList"></nav>
+    <footer class="side-foot">
+      <div class="avatar" id="meAvatar"></div>
+      <div class="me-info">
+        <div class="me-name" id="meName"></div>
+        <div class="me-status">в сети</div>
+      </div>
+      <button id="logoutBtn" class="icon-btn" title="Выйти">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>
+        </svg>
+      </button>
+    </footer>
+  </aside>
+
+  <main id="chatArea">
+    <div id="chatEmpty">Выберите чат слева</div>
+    <div id="chatWindow" class="hidden">
+      <header class="chat-head">
+        <button id="backBtn" class="icon-btn" title="Назад">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="m15 18-6-6 6-6"/>
+          </svg>
+        </button>
+        <div class="avatar" id="chatAvatar" style="width:40px;height:40px;font-size:16px"></div>
+        <div>
+          <div class="chat-name" id="chatName"></div>
+          <div class="chat-desc" id="chatDesc"></div>
+        </div>
+      </header>
+      <div id="messages"></div>
+      <form id="msgForm">
+        <textarea id="msgInput" rows="1" placeholder="Сообщение" autocomplete="off"></textarea>
+        <button id="sendBtn" type="submit" title="Отправить">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M3 20 22 12 3 4l4 8-4 8Zm5-8h14"/>
+          </svg>
+        </button>
+      </form>
+    </div>
+  </main>
+</div>
+
+<script>
+'use strict';
+/* =====================================================================
+   // Import the functions you need from the SDKs you need
+import { initializeApp } from "firebase/app";
+import { getAnalytics } from "firebase/analytics";
+// TODO: Add SDKs for Firebase products that you want to use
+// https://firebase.google.com/docs/web/setup#available-libraries
+
+// Your web app's Firebase configuration
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyA_T_wwz__Z51K1jxLle30YFJf-YIY0ZCw",
+  authDomain: "rona-chat.firebaseapp.com",
+  projectId: "rona-chat",
+  storageBucket: "rona-chat.firebasestorage.app",
+  messagingSenderId: "1059985567027",
+  appId: "1:1059985567027:web:36db831358a8809d286246",
+  measurementId: "G-KKGGD0QLCG"
+};
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+const analytics = getAnalytics(app);
+   ===================================================================== */
+const FIREBASE_CONFIG = {
+  apiKey: '',
+  authDomain: '',
+  databaseURL: '',
+  projectId: '',
+  storageBucket: '',
+  messagingSenderId: '',
+  appId: ''
+};
+const REAL = !!(FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.databaseURL);
+
+const ROOMS = [
+  { id: 'general', name: 'Общий чат',   desc: 'Все новости и обсуждения' },
+  { id: 'travel',  name: 'Путешествия', desc: 'Маршруты, билеты, страны' },
+  { id: 'tech',    name: 'Технологии',  desc: 'Код, гаджеты, хостинг' },
+  { id: 'notes',   name: 'Черновики',   desc: 'Личные заметки' }
+];
+const AVATAR_COLORS = ['#E17076', '#7BC862', '#E5CA77', '#65AADD', '#A695E7', '#EE7AAE'];
+const BOT_REPLIES = [
+  'Принято! Это демо-режим: сообщения пока живут только в вашем браузере.',
+  'Чтобы чат стал настоящим, впишите ключи Firebase в переменную FIREBASE_CONFIG в начале файла.',
+  'Загляните в «Черновики» — заметки там сохраняются локально и доступны только вам.'
+];
+
+let db = null;
+let me = null;
+let activeChat = null;
+let seenIds = new Set();
+let lastDay = null;
+let botCounter = 0;
+let previews = {};
+let unsubscribers = [];
+
+const $ = s => document.querySelector(s);
+
+/* ---------- вход ---------- */
+function buildPalette() {
+  const box = $('#palette');
+  AVATAR_COLORS.forEach(c => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'swatch';
+    b.style.background = c;
+    b.setAttribute('aria-label', 'цвет аватара');
+    b.addEventListener('click', () => {
+      document.querySelectorAll('.swatch').forEach(s => s.classList.remove('sel'));
+      b.classList.add('sel');
+      $('#palette').dataset.selected = c;
+    });
+    box.appendChild(b);
+  });
+  box.dataset.selected = AVATAR_COLORS[0];
+}
+
+function init() {
+  buildPalette();
+  if (REAL && typeof firebase !== 'undefined') {
+    try {
+      firebase.initializeApp(FIREBASE_CONFIG);
+      db = firebase.database();
+    } catch (e) { db = null; }
+  }
+  if (!db) {
+    const w = $('#configWarn');
+    w.textContent = 'Сейчас работает демо-режим: сообщения сохраняются только в вашем браузере, а в «Общем чате» отвечает демо-ассистент. Впишите ключи Firebase в начало файла — и чат станет общим для всех.';
+    w.classList.remove('hidden');
+  }
+  try {
+    const saved = JSON.parse(localStorage.getItem('ronachat_me') || 'null');
+    if (saved && saved.name && saved.uid) { me = saved; enterApp(); }
+  } catch (e) {}
+}
+
+$('#loginBtn').addEventListener('click', doLogin);
+$('#nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+
+function doLogin() {
+  const name = $('#nameInput').value.trim();
+  if (!name) { $('#nameInput').focus(); return; }
+  me = {
+    name: name,
+    uid: 'u_' + Math.random().toString(36).slice(2, 10),
+    color: $('#palette').dataset.selected
+  };
+  localStorage.setItem('ronachat_me', JSON.stringify(me));
+  enterApp();
+}
+
+function enterApp() {
+  $('#login').classList.add('hidden');
+  $('#app').classList.remove('hidden');
+  $('#meName').textContent = me.name;
+  $('#meAvatar').textContent = me.name[0].toUpperCase();
+  $('#meAvatar').className = 'avatar ' + myColorClass();
+  renderChatList($('#search').value);
+  if (db) subscribePreviews();
+}
+
+function myColorClass() {
+  return 'c' + Math.max(0, AVATAR_COLORS.indexOf(me.color)) % AVATAR_COLORS.length;
+}
+
+$('#logoutBtn').addEventListener('click', () => {
+  localStorage.removeItem('ronachat_me');
+  location.reload();
+});
+$('#renameBtn').addEventListener('click', () => {
+  $('#nameInput').value = me ? me.name : '';
+  $('#app').classList.add('hidden');
+  $('#login').classList.remove('hidden');
+  $('#nameInput').focus();
+});
+
+/* ---------- список чатов ---------- */
+function roomColor(r) { return 'c' + (ROOMS.indexOf(r) % AVATAR_COLORS.length); }
+
+function lastOf(roomId) {
+  if (previews[roomId]) return previews[roomId];
+  const arr = loadDemo(roomId);
+  return arr.length ? arr[arr.length - 1] : null;
+}
+
+function renderChatList(filter) {
+  const f = (filter || '').trim().toLowerCase();
+  const list = $('#chatList');
+  list.textContent = '';
+  ROOMS.forEach(r => {
+    if (f && !r.name.toLowerCase().includes(f) && !r.desc.toLowerCase().includes(f)) return;
+    const last = lastOf(r.id);
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'chat-item' + (activeChat && activeChat.id === r.id ? ' active' : '');
+    const av = document.createElement('div');
+    av.className = 'avatar ' + roomColor(r);
+    av.textContent = r.name[0];
+    const mid = document.createElement('div');
+    mid.className = 'chat-mid';
+    const nm = document.createElement('div');
+    nm.className = 'chat-name';
+    nm.textContent = r.name;
+    const pv = document.createElement('div');
+    pv.className = 'chat-preview';
+    pv.textContent = last ? (last.uid === (me && me.uid) ? 'Вы: ' + last.text : last.text) : 'Нет сообщений';
+    mid.appendChild(nm); mid.appendChild(pv);
+    const tm = document.createElement('div');
+    tm.className = 'chat-time';
+    if (last) tm.textContent = fmtPreviewTime(last.ts);
+    item.appendChild(av); item.appendChild(mid); item.appendChild(tm);
+    item.addEventListener('click', () => openChat(r));
+    list.appendChild(item);
+  });
+}
+
+$('#search').addEventListener('input', e => renderChatList(e.target.value));
+
+/* ---------- открытие чата ---------- */
+function openChat(room) {
+  activeChat = room;
+  unsubscribers.forEach(fn => fn());
+  unsubscribers = [];
+  seenIds = new Set();
+  lastDay = null;
+  $('#chatEmpty').classList.add('hidden');
+  $('#chatWindow').classList.remove('hidden');
+  $('#chatName').textContent = room.name;
+  $('#chatDesc').textContent = room.desc;
+  $('#chatAvatar').textContent = room.name[0];
+  $('#chatAvatar').className = 'avatar ' + roomColor(room);
+  $('#messages').textContent = '';
+  if (db) subscribeMessages(room.id);
+  else loadDemoMessages(room.id);
+  document.body.classList.add('chat-open');
+  $('#msgInput').focus();
+  renderChatList($('#search').value);
+}
+
+$('#backBtn').addEventListener('click', () => {
+  document.body.classList.remove('chat-open');
+  activeChat = null;
+  renderChatList($('#search').value);
+});
+
+/* ---------- сообщения ---------- */
+function subscribePreviews() {
+  ROOMS.forEach(r => {
+    const ref = db.ref('messages/' + r.id).limitToLast(1);
+    const cb = ref.on('value', s => {
+      s.forEach(c => {
+        const m = c.val();
+        previews[r.id] = { uid: m.uid, text: m.text, ts: m.ts };
+        renderChatList($('#search').value);
+      });
+    });
+    unsubscribers.push(() => ref.off('value', cb));
+  });
+}
+
+function subscribeMessages(roomId) {
+  const ref = db.ref('messages/' + roomId).limitToLast(100);
+  const cb = ref.on('child_added', s => {
+    if (seenIds.has(s.key)) return;
+    seenIds.add(s.key);
+    appendMsg(s.val());
+  });
+  unsubscribers.push(() => ref.off('child_added', cb));
+}
+
+function appendMsg(m) {
+  if (!m || typeof m.text !== 'string') return;
+  const wrap = $('#messages');
+  if (lastDay === null || new Date(m.ts).toDateString() !== lastDay) {
+    lastDay = new Date(m.ts).toDateString();
+    const d = document.createElement('div');
+    d.className = 'day';
+    d.textContent = fmtDate(m.ts);
+    wrap.appendChild(d);
+  }
+  const own = m.uid === me.uid;
+  const row = document.createElement('div');
+  row.className = 'msg ' + (own ? 'own' : 'other');
+  if (!own) {
+    const nm = document.createElement('div');
+    nm.className = 'msg-name';
+    nm.textContent = m.name || 'Гость';
+    row.appendChild(nm);
+  }
+  const tx = document.createElement('div');
+  tx.className = 'msg-text';
+  tx.textContent = m.text;
+  const tm = document.createElement('div');
+  tm.className = 'msg-time';
+  tm.textContent = fmtTime(m.ts);
+  row.appendChild(tx);
+  row.appendChild(tm);
+  wrap.appendChild(row);
+  scrollBottom();
+}
+
+function scrollBottom() {
+  const w = $('#messages');
+  w.scrollTop = w.scrollHeight;
+}
+
+$('#msgForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const input = $('#msgInput');
+  const text = input.value.trim();
+  if (!text || !activeChat) return;
+  const msg = { name: me.name, uid: me.uid, color: me.color, text: text, ts: Date.now() };
+  if (db) {
+    db.ref('messages/' + activeChat.id).push(msg);
+  } else {
+    const arr = loadDemo(activeChat.id);
+    arr.push(msg);
+    saveDemo(activeChat.id, arr);
+    appendMsg(msg);
+    updateDemoPreview();
+    if (activeChat.id === 'general') {
+      const chatId = activeChat.id;
+      setTimeout(() => {
+        if (!activeChat || activeChat.id !== chatId) return;
+        const reply = {
+          name: 'Ассистент', uid: 'bot', color: '#8E9AA6',
+          text: BOT_REPLIES[botCounter++ % BOT_REPLIES.length], ts: Date.now()
+        };
+        const a = loadDemo(chatId);
+        a.push(reply);
+        saveDemo(chatId, a);
+        appendMsg(reply);
+        updateDemoPreview();
+      }, 900);
+    }
+  }
+  input.value = '';
+  input.style.height = 'auto';
+  input.focus();
+});
+
+$('#msgInput').addEventListener('input', function () {
+  this.style.height = 'auto';
+  this.style.height = Math.min(this.scrollHeight, 140) + 'px';
+});
+
+function updateDemoPreview() {
+  previews = {};
+  renderChatList($('#search').value);
+}
+
+/* ---------- демо-хранилище ---------- */
+function loadDemo(roomId) {
+  try { return JSON.parse(localStorage.getItem('ronachat_' + roomId) || '[]'); }
+  catch (e) { return []; }
+}
+function saveDemo(roomId, arr) {
+  try { localStorage.setItem('ronachat_' + roomId, JSON.stringify(arr.slice(-500))); }
+  catch (e) {}
+}
+
+/* ---------- время ---------- */
+function fmtTime(ts) {
+  return new Date(ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+}
+function fmtDate(ts) {
+  const d = new Date(ts), t = new Date();
+  if (d.toDateString() === t.toDateString()) return 'Сегодня';
+  const y = new Date(t); y.setDate(y.getDate() - 1);
+  if (d.toDateString() === y.toDateString()) return 'Вчера';
+  return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+}
+function fmtPreviewTime(ts) {
+  const d = new Date(ts), t = new Date();
+  if (d.toDateString() === t.toDateString()) return fmtTime(ts);
+  return d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
+}
+
+init();
+</script>
+</body>
+</html>
