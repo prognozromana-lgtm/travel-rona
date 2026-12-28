@@ -4,1118 +4,903 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RONA Chat — мессенджер</title>
-<!-- Библиотеки Firebase: нужны для настоящих сообщений между людьми.
-     Без них страница автоматически работает в демо-режиме. -->
-<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <style>
 :root{
-  --accent:#2AABEE; --accent-dark:#229ED9; --bg:#eef2f5;
-  --panel:#ffffff; --text:#1c2733; --muted:#708496;
-  --border:#e2e8ee; --own-grad:linear-gradient(135deg,#2AABEE,#229ED9);
+  --accent:#2ea6ff; --acc-t:#fff;
+  --bg:#eef1f5; --side:#ffffff; --panel:#ffffff; --text:#15222e; --muted:#7b8794;
+  --line:#e4e9ef; --in:#f2f5f8; --bub-in:#ffffff; --bub-out:var(--accent); --bub-out-t:#ffffff;
+  --danger:#e53935; --fs:16px;
+  --fnt:"PT Sans","Segoe UI",Arial,sans-serif;
 }
-*{box-sizing:border-box}
-html,body{height:100%}
-body{margin:0;font-family:'PT Sans',Arial,sans-serif;font-size:16px;color:var(--text);background:var(--bg)}
+html[data-theme="dark"]{
+  --bg:#0e1621; --side:#17212b; --panel:#17212b; --text:#f2f5f8; --muted:#8a97a5;
+  --line:#22303d; --in:#242f3d; --bub-in:#242f3d; --bub-out:#2b5278;
+}
+html[data-theme="dark"] .msgtime{color:#9fb0bf}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--fnt);background:var(--bg);color:var(--text);font-size:var(--fs)}
+button{font-family:inherit;cursor:pointer}
+input,textarea,select{font-family:inherit;font-size:1rem;color:var(--text);background:var(--in);
+  border:1px solid var(--line);border-radius:10px;padding:10px 12px;outline:none;width:100%}
+input:focus,textarea:focus{border-color:var(--accent)}
+.primary{background:var(--accent);color:var(--acc-t);border:none;border-radius:10px;padding:12px 16px;
+  font-size:1rem;font-weight:600;width:100%;transition:filter .15s}
+.primary:hover{filter:brightness(1.08)}
+.ghost{background:none;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:7px 12px}
+.ghost:hover{color:var(--text);border-color:var(--muted)}
+.mut{color:var(--muted);font-size:.85rem}
+.err{color:var(--danger);font-size:.9rem;min-height:1.2em}
+[hidden]{display:none!important}
 .hidden{display:none!important}
-button{font:inherit;cursor:pointer;border:none;background:none;color:inherit;padding:0}
-input,textarea{font:inherit;outline:none}
-svg{display:block}
 
-/* ---------- экран входа и профиль ---------- */
-#login{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px;
-  background:linear-gradient(160deg,#d7ecf8,#eef2f5 55%,#f6f8fa)}
-.login-card{background:#fff;border-radius:18px;box-shadow:0 10px 34px rgba(28,39,51,.14);
-  padding:32px 30px;max-width:440px;width:100%;max-height:94vh;overflow-y:auto;text-align:center}
-.login-logo{margin:0 auto 12px;width:72px;height:72px}
-.login-card h1{margin:0 0 4px;font-size:27px}
-.login-sub{margin:0 0 18px;color:var(--muted)}
-.warn{background:#fff6e0;border:1px solid #f0dfa8;border-radius:10px;padding:10px 14px;
-  font-size:14px;color:#7a5c14;text-align:left;margin-bottom:18px}
-.ok-note{background:#e8f7ee;border:1px solid #bfe8cd;border-radius:10px;padding:10px 14px;
-  font-size:14px;color:#1f6b3c;text-align:left;margin-bottom:18px}
-.field{margin:0 0 14px;text-align:left}
-.field label,.label2{display:block;font-size:14px;color:var(--muted);margin:0 0 5px 2px}
-.field input,.field textarea{width:100%;padding:10px 13px;border:1.5px solid var(--border);border-radius:10px}
-.field input:focus,.field textarea:focus{border-color:var(--accent)}
-.field textarea{resize:vertical;min-height:58px}
-.hint{font-size:12px;color:var(--muted);margin:4px 0 0 2px}
-.err{color:#d33;font-size:14px;margin:0 0 12px;text-align:left;min-height:18px}
-.pick-row{display:flex;align-items:center;gap:14px;margin-bottom:16px;text-align:left}
-.pick-av{cursor:pointer;position:relative;flex-shrink:0}
-.pick-av::after{content:'';position:absolute;inset:0;border-radius:50%;
-  background:rgba(0,0,0,.25);opacity:0;transition:opacity .15s}
-.pick-av:hover::after{opacity:1}
-.pick-col{flex:1}
-.pick-label{display:inline-block;font-size:14px;color:var(--accent-dark);font-weight:bold;cursor:pointer}
-.swatches{display:flex;gap:8px;margin-top:8px}
-.swatch{width:26px;height:26px;border-radius:50%;border:3px solid transparent;transition:transform .15s;flex-shrink:0}
-.swatch:hover{transform:scale(1.12)}
-.swatch.sel{border-color:#1c2733}
-.btn{width:100%;padding:13px;border-radius:10px;color:#fff;font-size:17px;background:var(--own-grad);
-  transition:filter .15s;margin-top:4px}
-.btn:hover{filter:brightness(1.06)}
-.btn.ghost{background:#f0f4f7;color:var(--accent-dark);font-size:15px;width:auto;padding:10px 16px}
+/* баннер состояния */
+#banner{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:60;max-width:min(92vw,680px);
+  border-radius:10px;padding:9px 14px;font-size:.9rem;box-shadow:0 4px 14px rgba(0,0,0,.18);line-height:1.35}
+#banner.yellow{background:#fff3cd;color:#6a4d00;border:1px solid #ecd28a}
+#banner.red{background:#fde3e1;color:#7c1d15;border:1px solid #f2b6b2}
+#banner.green{background:#e2f5e4;color:#205c2a;border:1px solid #b4e0bc}
+#banner button{margin-top:6px}
 
-/* ---------- каркас приложения ---------- */
-#app{display:flex;height:100%}
-#sidebar{width:350px;min-width:280px;background:var(--panel);border-right:1px solid var(--border);
-  display:flex;flex-direction:column}
-.side-head{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 8px}
-.side-title{font-size:20px;font-weight:bold;color:var(--accent-dark)}
-.icon-btn{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--muted);flex-shrink:0}
-.icon-btn:hover{background:#f0f4f7;color:var(--accent-dark)}
-.search-wrap{display:flex;align-items:center;gap:8px;margin:0 12px 8px;padding:9px 12px;
-  background:#f0f4f7;border-radius:10px;color:var(--muted)}
-#search{flex:1;border:none;background:transparent;min-width:0}
-#newChatBtn{margin:0 12px 10px;padding:10px;border-radius:10px;background:var(--own-grad);color:#fff;
-  font-size:15px;font-weight:bold;transition:filter .15s}
-#newChatBtn:hover{filter:brightness(1.06)}
-#chatList{flex:1;overflow-y:auto;padding:0 6px 6px}
-.list-title{font-size:12px;font-weight:bold;letter-spacing:.5px;text-transform:uppercase;
-  color:var(--muted);padding:10px 10px 4px}
-.no-result{padding:18px 12px;color:var(--muted);font-size:14px;text-align:center}
-.chat-item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:9px 10px;border-radius:12px}
-.chat-item:hover{background:#f2f6f9}
-.chat-item.active{background:#e7f3fb}
-.avatar{width:46px;height:46px;border-radius:50%;color:#fff;display:flex;align-items:center;
-  justify-content:center;font-size:19px;font-weight:bold;flex-shrink:0;overflow:hidden}
+/* вход */
+#auth{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.auth-card{background:var(--panel);border-radius:16px;padding:28px 24px;max-width:420px;width:100%;
+  box-shadow:0 10px 34px rgba(16,32,48,.12)}
+.auth-card h1{text-align:center;font-size:1.5rem;margin:10px 0 2px}
+.auth-card .sub{text-align:center;color:var(--muted);margin-bottom:16px}
+.logo{width:72px;height:72px;margin:0 auto;background:var(--accent);border-radius:50%;
+  display:flex;align-items:center;justify-content:center}
+.tabs{display:flex;background:var(--in);border-radius:10px;padding:4px;margin-bottom:16px}
+.tab{flex:1;background:none;border:none;padding:9px;border-radius:8px;color:var(--muted);font-size:.95rem}
+.tab.active{background:var(--panel);color:var(--text);font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+#regForm,#logForm{display:flex;flex-direction:column;gap:10px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.avpick{display:flex;gap:12px;align-items:center}
+.avatar{border-radius:50%;background:#8ab4d8;color:#fff;display:flex;align-items:center;
+  justify-content:center;font-weight:700;overflow:hidden;flex:none}
+.avatar.big{width:64px;height:64px;font-size:1.5rem}
 .avatar img{width:100%;height:100%;object-fit:cover}
-.c0{background:#E17076}.c1{background:#7BC862}.c2{background:#E5CA77;color:#5c4a00}
-.c3{background:#65AADD}.c4{background:#A695E7}.c5{background:#EE7AAE}
-.chat-mid{flex:1;min-width:0}
-.chat-name{font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  display:flex;align-items:center;gap:6px}
-.badge{font-size:10px;font-weight:bold;padding:1px 7px;border-radius:8px;flex-shrink:0}
-.badge.chan{background:#fff3e0;color:#b26a00}
-.badge.chat{background:#e3f2fd;color:#1565c0}
-.chat-preview{font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.chat-time{font-size:12px;color:var(--muted);align-self:flex-start;margin-top:4px;flex-shrink:0}
-.side-foot{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--border)}
-.side-foot .avatar{cursor:pointer;width:40px;height:40px;font-size:16px}
-.me-info{flex:1;min-width:0;cursor:pointer}
-.me-name{font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.me-status{font-size:13px;color:var(--accent-dark)}
+.avcol{display:flex;flex-direction:column;gap:8px}
+.colorrow{display:flex;gap:6px}
+.cdot{width:20px;height:20px;border-radius:50%;border:2px solid transparent;cursor:pointer}
+.cdot.sel{border-color:var(--text)}
+.filebtn{background:var(--in);border:1px solid var(--line);border-radius:8px;padding:7px 10px;
+  font-size:.85rem;text-align:center;cursor:pointer}
+.note{font-size:.78rem;color:var(--muted);margin-top:14px;line-height:1.4}
 
-/* ---------- окно чата ---------- */
-#chatArea{flex:1;position:relative;display:flex;background:linear-gradient(160deg,#d9e6ee,#eaf0f4)}
-#chatEmpty{margin:auto;color:var(--muted);font-size:17px}
-#chatWindow{display:flex;flex-direction:column;width:100%}
-.chat-head{display:flex;align-items:center;gap:12px;padding:8px 16px;background:var(--panel);
-  border-bottom:1px solid var(--border);flex-shrink:0}
-.chat-head .avatar{width:40px;height:40px;font-size:16px}
-#backBtn{display:none}
-.chat-name{font-weight:bold;font-size:17px}
-.chat-desc{font-size:13px;color:var(--muted)}
-#messages{flex:1;overflow-y:auto;padding:16px 5%;display:flex;flex-direction:column}
-.day{align-self:center;background:rgba(28,39,51,.28);color:#fff;font-size:13px;
-  padding:4px 12px;border-radius:12px;margin:12px 0 6px}
-.msg-row{display:flex;gap:8px;align-items:flex-end;margin:2px 0}
-.msg-row.own{justify-content:flex-end}
-.msg-av{width:26px;height:26px;font-size:12px;flex-shrink:0;margin-bottom:2px}
-.msg{padding:7px 12px 5px;border-radius:14px;box-shadow:0 1px 1px rgba(28,39,51,.10);
-  max-width:70%;min-width:0}
-.msg.own{background:var(--own-grad);color:#fff;border-bottom-right-radius:4px}
-.msg.other{background:#fff;border-bottom-left-radius:4px}
-.msg-name{font-size:13px;font-weight:bold;color:var(--accent-dark);margin-bottom:1px}
-.msg-text{white-space:pre-wrap;word-break:break-word;line-height:1.35}
-.msg-time{font-size:11px;text-align:right;margin-top:2px;color:rgba(28,39,51,.35)}
-.msg.own .msg-time{color:rgba(255,255,255,.75)}
-#msgForm{display:flex;gap:8px;align-items:flex-end;padding:12px 5%;flex-shrink:0}
-#msgInput{flex:1;resize:none;padding:12px 16px;border:none;border-radius:14px;max-height:140px;
-  box-shadow:0 1px 2px rgba(28,39,51,.12)}
-#msgInput:disabled{background:#e8edf1;color:var(--muted)}
-#sendBtn{width:48px;height:48px;border-radius:50%;background:var(--own-grad);color:#fff;flex-shrink:0;
-  display:flex;align-items:center;justify-content:center;transition:filter .15s}
-#sendBtn:disabled{filter:grayscale(1);opacity:.5;cursor:not-allowed}
-#sendBtn:hover:not(:disabled){filter:brightness(1.08)}
+/* приложение */
+#app{display:flex;height:100vh}
+#side{width:320px;min-width:260px;background:var(--side);border-right:1px solid var(--line);
+  display:flex;flex-direction:column}
+.sidehead{display:flex;align-items:center;justify-content:space-between;padding:12px 14px}
+.brand{font-weight:700;display:flex;gap:8px;align-items:center}
+.sidebtns{display:flex;gap:6px}
+.iconbtn{background:none;border:none;font-size:1.1rem;color:var(--muted);padding:6px;border-radius:8px}
+.iconbtn:hover{background:var(--in);color:var(--text)}
+.searchwrap{padding:0 14px 8px}
+#createBtn{margin:0 14px 10px;background:var(--accent);color:var(--acc-t);border:none;
+  border-radius:10px;padding:10px;font-weight:600}
+#chatList{flex:1;overflow-y:auto;padding:4px 8px}
+.chatrow{display:flex;gap:10px;padding:9px 10px;border-radius:10px;cursor:pointer;align-items:center}
+.chatrow:hover{background:var(--in)}
+.chatrow.sel{background:var(--in)}
+.chatrow .avatar{width:46px;height:46px;font-size:1.05rem}
+.cr-main{flex:1;min-width:0}
+.cr-top{display:flex;justify-content:space-between;gap:8px}
+.cr-name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cr-time{color:var(--muted);font-size:.75rem;flex:none}
+.cr-prev{color:var(--muted);font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cr-badge{font-size:.68rem;color:var(--accent);border:1px solid var(--accent);border-radius:6px;
+  padding:1px 5px;flex:none}
+.sidefoot{border-top:1px solid var(--line);padding:10px 14px;display:flex;gap:10px;align-items:center}
+.mecard{display:flex;gap:10px;align-items:center;flex:1;min-width:0;cursor:pointer}
+.mecard .avatar{width:40px;height:40px}
+.mecard #meName{font-weight:600;font-size:.92rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-/* ---------- модальные окна ---------- */
-.modal{position:fixed;inset:0;background:rgba(20,30,40,.45);display:flex;align-items:center;
-  justify-content:center;padding:18px;z-index:100}
-.modal-card{background:#fff;border-radius:16px;padding:22px;max-width:400px;width:100%;
-  max-height:92vh;overflow-y:auto}
-.modal-card h2{margin:0 0 16px;font-size:19px;text-align:center}
-.type-opts{display:flex;gap:8px;margin-bottom:14px}
-.type-opt{flex:1;border:1.5px solid var(--border);border-radius:10px;padding:9px 8px;text-align:center;
-  cursor:pointer;font-size:13px}
-.type-opt b{display:block;font-size:14px;margin-bottom:2px}
-.type-opt.sel{border-color:var(--accent);background:#e7f3fb}
-.modal-actions{display:flex;gap:8px;margin-top:6px}
-.modal-actions .btn{flex:1;margin-top:0}
+#chatView{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--bg)}
+#chatHead{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--side);
+  border-bottom:1px solid var(--line)}
+#chatHead .avatar{width:42px;height:42px}
+.chtitle{flex:1;min-width:0}
+#chatTitle{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#msgs{flex:1;overflow-y:auto;padding:16px 8%;display:flex;flex-direction:column;gap:4px}
+.daysep{align-self:center;background:var(--panel);color:var(--muted);font-size:.78rem;
+  padding:4px 12px;border-radius:14px;margin:10px 0;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.msg{max-width:72%;border-radius:14px;padding:7px 12px 5px;line-height:1.35;
+  box-shadow:0 1px 2px rgba(0,0,0,.07);position:relative;word-break:break-word}
+.msg.out{align-self:flex-end;background:var(--bub-out);color:var(--bub-out-t);border-bottom-right-radius:4px}
+.msg.in{align-self:flex-start;background:var(--bub-in);border-bottom-left-radius:4px}
+.msg .mname{font-size:.8rem;font-weight:700;margin-bottom:2px}
+.msg .mtime{font-size:.68rem;opacity:.65;text-align:right;margin-top:2px}
+.msg .del{position:absolute;top:-8px;right:-8px;width:20px;height:20px;border-radius:50%;
+  background:var(--panel);color:var(--muted);border:1px solid var(--line);font-size:.7rem;display:none}
+.msg:hover .del{display:block}
+.msgrow{display:flex;gap:8px;align-items:flex-end;max-width:100%}
+.msgrow.out{flex-direction:row-reverse}
+.msgrow .avatar{width:30px;height:30px;font-size:.75rem;margin-bottom:2px}
+#chanNote{padding:12px 16px;text-align:center;color:var(--muted);font-size:.9rem;
+  background:var(--panel);border-top:1px solid var(--line)}
+#composer{display:flex;gap:8px;padding:10px 12%;background:var(--bg)}
+#composer textarea{resize:none;max-height:120px;min-height:44px}
+#sendBtn{width:48px;height:48px;flex:none;border:none;border-radius:50%;background:var(--accent);
+  color:var(--acc-t);display:flex;align-items:center;justify-content:center;transition:filter .15s}
+#sendBtn:hover{filter:brightness(1.08)}
+#sendBtn:disabled{opacity:.45;cursor:default}
 
-/* ---------- телефон ---------- */
-@media (max-width:768px){
-  #sidebar{width:100%;min-width:0}
-  #chatArea{position:absolute;inset:0;transform:translateX(100%);transition:transform .2s}
-  body.chat-open #chatArea{transform:none}
-  #backBtn{display:flex}
-  .msg{max-width:88%}
+/* диалоги */
+.overlay{position:fixed;inset:0;background:rgba(10,20,30,.5);z-index:80;display:flex;
+  align-items:center;justify-content:center;padding:16px}
+.dlg{background:var(--panel);border-radius:14px;padding:20px;max-width:460px;width:100%;
+  max-height:88vh;overflow-y:auto}
+.dlg h3{margin-bottom:14px;font-size:1.15rem}
+.dlg .flds{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
+.dlg label{font-size:.82rem;color:var(--muted);display:block;margin-bottom:4px}
+.dlg .actions{display:flex;gap:10px}
+.dlg .actions button{flex:1}
+.radioType{display:flex;gap:10px}
+.radioType label{flex:1;border:1px solid var(--line);border-radius:10px;padding:10px;cursor:pointer;
+  display:flex;gap:8px;align-items:center;font-size:.9rem;color:var(--text)}
+.radioType input{width:auto}
+.mrow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.mrow:last-child{border-bottom:none}
+.mrow .avatar{width:30px;height:30px;font-size:.72rem}
+.mrow .mname2{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mbtn{font-size:.75rem;border:1px solid var(--line);background:var(--in);border-radius:8px;
+  padding:4px 8px;color:var(--text)}
+.mbtn.on{background:var(--accent);color:var(--acc-t);border-color:var(--accent)}
+.mbtn.warn{color:var(--danger);border-color:var(--danger)}
+
+/* настройки */
+.setrow{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:9px 0;border-bottom:1px solid var(--line)}
+.setrow:last-child{border-bottom:none}
+.setrow select,.setrow input[type=range]{width:auto;max-width:180px}
+.swatches{display:flex;gap:6px}
+.sw{width:22px;height:22px;border-radius:50%;cursor:pointer;border:2px solid transparent}
+.sw.sel{border-color:var(--text)}
+
+@media(max-width:768px){
+  #side{width:100%;border-right:none}
+  #chatView{display:none}
+  #chatView.show{display:flex;position:fixed;inset:0;z-index:40}
+  #btnBack{display:inline}
+  #msgs,#composer{padding-left:14px;padding-right:14px}
 }
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(min-width:769px){#btnBack{display:none}}
 </style>
 </head>
 <body>
+<div id="banner" hidden></div>
 
-<div id="login">
-  <div class="login-card">
-    <svg class="login-logo" viewBox="0 0 100 100" aria-hidden="true">
-      <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="#2AABEE"/><stop offset="1" stop-color="#229ED9"/>
-      </linearGradient></defs>
-      <circle cx="50" cy="50" r="48" fill="url(#lg)"/>
-      <path d="M22 48 L74 30 L60 72 L46 58 L38 66 L38 52 Z" fill="#fff" opacity=".95"/>
-    </svg>
+<section id="auth">
+  <div class="auth-card">
+    <div class="logo">
+      <svg width="38" height="38" viewBox="0 0 24 24" fill="#fff"><path d="M2.6 11.1 20.9 3.7c.8-.3 1.6.4 1.3 1.3l-4.6 15c-.3.9-1.4 1.1-2 .4l-3.4-3.8-2.6 2.7c-.5.5-1.3.2-1.4-.5l-.7-4.2-4.9-1.9c-.8-.3-.8-1.4 0-1.6z"/></svg>
+    </div>
     <h1>RONA Chat</h1>
-    <p class="login-sub">Создайте свой профиль</p>
-    <div id="configWarn" class="warn hidden"></div>
-    <div class="pick-row">
-      <div class="avatar pick-av c3" id="loginAvatar" title="Загрузить фото">Р</div>
-      <div class="pick-col">
-        <label class="pick-label">Загрузить фото
-          <input type="file" id="loginPhoto" accept="image/*" hidden>
-        </label>
-        <div class="swatches" id="loginPalette"></div>
-      </div>
+    <p class="sub" data-i18n="tagline">Мессенджер в стиле Telegram</p>
+    <div class="tabs">
+      <button type="button" id="tabReg" class="tab active" data-i18n="reg">Регистрация</button>
+      <button type="button" id="tabLog" class="tab" data-i18n="login">Вход</button>
     </div>
-    <div class="field">
-      <label for="nameInput">Ваше имя</label>
-      <input id="nameInput" maxlength="24" placeholder="Например, Роман">
-    </div>
-    <div class="field">
-      <label for="unameInput">Юзернейм</label>
-      <input id="unameInput" maxlength="20" placeholder="roman_m" autocomplete="off">
-      <p class="hint">3–20 символов: латиница, цифры и _ . Будет виден как @юзернейм</p>
-    </div>
-    <div class="field">
-      <label for="ageInput">Возраст (необязательно)</label>
-      <input id="ageInput" type="number" min="5" max="120" placeholder="Например, 37">
-    </div>
-    <div class="field">
-      <label for="bioInput">О себе (необязательно)</label>
-      <textarea id="bioInput" maxlength="150" rows="2" placeholder="Пара слов о себе"></textarea>
-    </div>
-    <div class="err" id="loginErr"></div>
-    <button class="btn" id="loginBtn">Войти в чат</button>
-  </div>
-</div>
-
-<div id="app" class="hidden">
-  <aside id="sidebar">
-    <header class="side-head">
-      <div class="side-title">RONA Chat</div>
-      <button id="profileBtn" class="icon-btn" title="Мой профиль">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>
-        </svg>
-      </button>
-    </header>
-    <div class="search-wrap">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
-      </svg>
-      <input id="search" placeholder="Поиск каналов и чатов">
-    </div>
-    <button id="newChatBtn">＋ Создать канал / чат</button>
-    <nav id="chatList"></nav>
-    <footer class="side-foot">
-      <div class="avatar c3" id="meAvatar"></div>
-      <div class="me-info" id="meInfo">
-        <div class="me-name" id="meName"></div>
-        <div class="me-status" id="meStatus"></div>
-      </div>
-      <button id="logoutBtn" class="icon-btn" title="Выйти">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>
-        </svg>
-      </button>
-    </footer>
-  </aside>
-
-  <main id="chatArea">
-    <div id="chatEmpty">Выберите чат слева</div>
-    <div id="chatWindow" class="hidden">
-      <header class="chat-head">
-        <button id="backBtn" class="icon-btn" title="Назад">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="m15 18-6-6 6-6"/>
-          </svg>
-        </button>
-        <div class="avatar c3" id="chatAvatar"></div>
-        <div style="min-width:0">
-          <div class="chat-name" id="chatName"></div>
-          <div class="chat-desc" id="chatDesc"></div>
+    <form id="regForm" novalidate>
+      <div class="avpick">
+        <div id="regAvPrev" class="avatar big"></div>
+        <div class="avcol">
+          <label class="filebtn">Загрузить фото<input type="file" id="rAvatarFile" accept="image/*" hidden></label>
+          <div class="colorrow" id="rColors"></div>
         </div>
-      </header>
-      <div id="messages"></div>
-      <form id="msgForm">
-        <textarea id="msgInput" rows="1" placeholder="Сообщение" autocomplete="off"></textarea>
-        <button id="sendBtn" type="submit" title="Отправить">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M3 20 22 12 3 4l4 8-4 8Zm5-8h14"/>
-          </svg>
-        </button>
-      </form>
+      </div>
+      <input id="rName" placeholder="Ваше имя" autocomplete="off">
+      <input id="rUname" placeholder="Юзернейм (латиница, цифры, _)" autocomplete="off">
+      <input id="rPass" type="password" placeholder="Пароль (мин. 4 символа)">
+      <input id="rPass2" type="password" placeholder="Повторите пароль">
+      <div class="row2">
+        <input id="rAge" type="number" min="5" max="120" placeholder="Возраст">
+        <input id="rPhone" placeholder="Телефон (в профиль)" autocomplete="off">
+      </div>
+      <textarea id="rBio" rows="2" placeholder="О себе (необязательно)"></textarea>
+      <button class="primary" type="submit" id="regBtn">Создать аккаунт</button>
+      <p class="err" id="regErr"></p>
+    </form>
+    <form id="logForm" hidden novalidate>
+      <input id="lUname" placeholder="Юзернейм" autocomplete="off">
+      <input id="lPass" type="password" placeholder="Пароль">
+      <button class="primary" type="submit" id="logBtn">Войти</button>
+      <p class="err" id="logErr"></p>
+    </form>
+    <p class="note" data-i18n="authNote">Вход защищён паролем. Настоящая SMS-верификация по номеру возможна только на платном тарифе Firebase — когда подключите его, добавим код из SMS за один шаг.</p>
+  </div>
+</section>
+
+<section id="app" hidden>
+  <aside id="side">
+    <div class="sidehead">
+      <div class="brand">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="var(--accent)"><path d="M2.6 11.1 20.9 3.7c.8-.3 1.6.4 1.3 1.3l-4.6 15c-.3.9-1.4 1.1-2 .4l-3.4-3.8-2.6 2.7c-.5.5-1.3.2-1.4-.5l-.7-4.2-4.9-1.9c-.8-.3-.8-1.4 0-1.6z"/></svg>
+        RONA Chat
+      </div>
+      <div class="sidebtns">
+        <button class="iconbtn" id="btnProfile" title="Мой профиль"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button>
+        <button class="iconbtn" id="btnSettings" title="Настройки"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.2-1.6l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2.7-1.6L13.4 2h-2.8l-.4 2.9A7 7 0 0 0 7.5 6.5l-2.3-1-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .5 0 1.1.2 1.6l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 2.7 1.6l.4 2.9h2.8l.4-2.9a7 7 0 0 0 2.7-1.6l2.3 1 2-3.4-2-1.5c.2-.5.2-1.1.2-1.6z"/></svg></button>
+      </div>
+    </div>
+    <div class="searchwrap"><input id="search" placeholder="Поиск каналов и чатов…"></div>
+    <button id="createBtn">+ Создать канал / чат</button>
+    <div id="chatList"></div>
+    <div class="sidefoot">
+      <div class="mecard" id="meCard">
+        <div class="avatar" id="meAv"></div>
+        <div style="min-width:0"><div id="meName"></div><div class="mut" id="meUname"></div></div>
+      </div>
+      <button class="ghost" id="btnLogout">Выйти</button>
+    </div>
+  </aside>
+  <main id="chatView">
+    <header id="chatHead">
+      <button class="iconbtn" id="btnBack">←</button>
+      <div class="avatar" id="chatAv"></div>
+      <div class="chtitle"><div id="chatTitle"></div><div class="mut" id="chatSub"></div></div>
+      <button class="iconbtn" id="btnEditChat" hidden title="Настройки и модерация"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
+    </header>
+    <div id="msgs"></div>
+    <div id="chanNote" hidden></div>
+    <div id="composer">
+      <textarea id="input" rows="1" placeholder="Сообщение…"></textarea>
+      <button id="sendBtn" title="Отправить"><svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M2.6 11.1 20.9 3.7c.8-.3 1.6.4 1.3 1.3l-4.6 15c-.3.9-1.4 1.1-2 .4l-3.4-3.8-2.6 2.7c-.5.5-1.3.2-1.4-.5l-.7-4.2-4.9-1.9c-.8-.3-.8-1.4 0-1.6z"/></svg></button>
     </div>
   </main>
-</div>
+</section>
 
-<!-- окно создания канала/чата -->
-<div id="createModal" class="modal hidden">
-  <div class="modal-card">
-    <h2>Новый канал или чат</h2>
-    <div class="type-opts">
-      <button type="button" class="type-opt sel" data-type="chat"><b>Публичный чат</b>пишут все участники</button>
-      <button type="button" class="type-opt" data-type="channel"><b>Канал</b>пишет только владелец</button>
-    </div>
-    <div class="pick-row">
-      <div class="avatar pick-av c3" id="chAvatar">?</div>
-      <div class="pick-col">
-        <label class="pick-label">Фото канала
-          <input type="file" id="chPhoto" accept="image/*" hidden>
-        </label>
-        <div class="swatches" id="chPalette"></div>
-      </div>
-    </div>
-    <div class="field">
-      <label for="chName">Название</label>
-      <input id="chName" maxlength="40" placeholder="Например, Абхазия:/routes">
-    </div>
-    <div class="field">
-      <label for="chDesc">Описание</label>
-      <textarea id="chDesc" maxlength="120" rows="2" placeholder="О чём этот канал или чат"></textarea>
-    </div>
-    <div class="err" id="createErr"></div>
-    <div class="modal-actions">
-      <button class="btn ghost" id="createCancel">Отмена</button>
-      <button class="btn" id="createOk">Создать</button>
-    </div>
-  </div>
-</div>
-
-<!-- окно редактирования профиля -->
-<div id="profileModal" class="modal hidden">
-  <div class="modal-card">
-    <h2>Мой профиль</h2>
-    <div class="pick-row">
-      <div class="avatar pick-av c3" id="pfAvatar">?</div>
-      <div class="pick-col">
-        <label class="pick-label">Сменить фото
-          <input type="file" id="pfPhoto" accept="image/*" hidden>
-        </label>
-        <div class="swatches" id="pfPalette"></div>
-      </div>
-    </div>
-    <div class="field">
-      <label for="pfName">Имя</label>
-      <input id="pfName" maxlength="24">
-    </div>
-    <div class="field">
-      <label for="pfUname">Юзернейм</label>
-      <input id="pfUname" maxlength="20">
-      <p class="hint">3–20 символов: латиница, цифры и _</p>
-    </div>
-    <div class="field">
-      <label for="pfAge">Возраст</label>
-      <input id="pfAge" type="number" min="5" max="120">
-    </div>
-    <div class="field">
-      <label for="pfBio">О себе</label>
-      <textarea id="pfBio" maxlength="150" rows="2"></textarea>
-    </div>
-    <div class="err" id="profileErr"></div>
-    <div class="modal-actions">
-      <button class="btn ghost" id="profileCancel">Отмена</button>
-      <button class="btn" id="profileOk">Сохранить</button>
-    </div>
-  </div>
-</div>
+<div id="overlay" class="overlay hidden"><div class="dlg" id="dlg"></div></div>
 
 <script>
 'use strict';
+console.log('RONA Chat v4.0');
 
-/* =====================================================
-   КОНФИГУРАЦИЯ FIREBASE
-   Ключи уже вписаны. Если базу данных вы создаёте в регионе
-   Европа (europe-west1), замените строку databaseURL на:
-   https://rona-chat-default-rtdb.europe-west1.firebasedatabase.app
-   ===================================================== */
+/* ================== КОНФИГ FIREBASE ==================
+   Вставьте сюда ваш конфиг из консоли Firebase (режим Config),
+   либо один раз вставьте его в окно «Подключить базу» в приложении. */
 const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyA_T_wwz__Z51K1jxLle30YFJf-YIY0ZCw",
-  authDomain: "rona-chat.firebaseapp.com",
-  databaseURL: "https://rona-chat-default-rtdb.firebaseio.com",
-  projectId: "rona-chat",
-  storageBucket: "rona-chat.firebasestorage.app",
-  messagingSenderId: "1059985567027",
-  appId: "1:1059985567027:web:36db831358a8809d286246",
-  measurementId: "G-KKGGD0QLCG"
+  apiKey: "apiKey: "AIzaSyA_T_wwz__Z51K1jxLle30YFJf-YIY0ZCw",
+authDomain: "rona-chat.firebaseapp.com",
+projectId: "rona-chat",
+storageBucket: "rona-chat.firebasestorage.app",
+messagingSenderId: "1059985567027",
+appId: "1:1059985567027:web:36db831358a8809d286246"
+",
+  authDomain: "PASTE_AUTH_DOMAIN",
+  databaseURL: "PASTE_DATABASE_URL",
+  projectId: "PASTE_PROJECT_ID",
+  appId: "PASTE_APP_ID"
 };
-const REAL = !!(FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.databaseURL);
 
-const SEED_CHANNELS = [
-  { id: 'general', name: 'Общий чат',  desc: 'Все новости и обсуждения', type: 'chat' },
-  { id: 'travel',  name: 'Путешествия', desc: 'Маршруты, билеты, страны', type: 'chat' },
-  { id: 'tech',    name: 'Технологии',  desc: 'Код, гаджеты, хостинг', type: 'chat' }
-];
-const AVATAR_COLORS = ['#E17076', '#7BC862', '#E5CA77', '#65AADD', '#A695E7', '#EE7AAE'];
-const BOT_REPLIES = [
-  'Принято! Это демо-режим: пока всё живёт только в вашем браузере.',
-  'В демо-режиме можно спокойно потестировать профили, каналы и поиск — они станут общими после подключения базы.',
-  'Создайте канал и найдите его через поиск — так это будет выглядеть и в настоящем чате.'
-];
-const UNAME_RE = /^[a-z0-9_]{3,20}$/;
-
-let db = null;
-let me = null;                 // мой профиль
-let channels = {};             // id -> {name,desc,type,owner,avatar,color,members}
-let previews = {};             // id -> {uid,text,ts}
-let activeId = null;           // открытый канал/чат
-let msgWatch = null;           // активная подписка на сообщения
-let demoMsgListeners = [];     // подписки в демо-режиме
-let prevState = null;          // профиль до правки (для сравнения)
-let chDraft = { avatar: null, color: AVATAR_COLORS[0] }; // черновик аватара канала
-let pfDraft = { avatar: null, color: AVATAR_COLORS[0] }; // черновик аватара профиля
-
-const $ = s => document.querySelector(s);
-const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g,
-  c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const norm = s => String(s || '').trim().toLowerCase();
-
-/* =====================================================
-   ХРАНИЛИЩЕ: Firebase или localStorage (демо-режим)
-   ===================================================== */
-function initDB() {
-  if (REAL && typeof firebase !== 'undefined') {
-    try {
-      firebase.initializeApp(FIREBASE_CONFIG);
-      db = firebase.database();
-      db.ref('channels').on('value', snap => {
-        channels = snap.val() || {};
-        seedChannels();
-        renderAll();
-      }, err => showWarn('Не удалось подключиться к базе: ' + (err.message || err) +
-        '. Проверьте, что создали Realtime Database, и что правила доступа разрешают чтение и запись.'));
-    } catch (e) {
-      db = null;
-      showWarn('Ошибка подключения к Firebase: ' + e.message);
-    }
-  }
-  if (!db) {
-    channels = {};
-    try { channels = JSON.parse(localStorage.getItem('ronachat_channels') || '{}'); } catch (e) {}
-    seedChannels();
-    showWarn('Сейчас работает демо-режим: профили, каналы и сообщения сохраняются только в вашем браузере. Для общего доступа создайте в Firebase Realtime Database и оставьте ключи, которые уже вписаны в файл.');
-    renderAll();
-  }
+/* ================== УТИЛИТЫ ================== */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const AV_COLORS=['#e17076','#7bc862','#e5ca77','#65aadd','#a695e7','#ee7aae'];
+const norm=s=>String(s||'').toLowerCase().replace(/ё/g,'е').trim();
+const TRANSLIT={а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ж:'zh',з:'z',и:'i',й:'i',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'h',ц:'c',ч:'ch',ш:'sh',щ:'sch',ъ:'',ы:'y',ь:'',э:'e',ю:'yu',я:'ya'};
+function translit(s){let r='';for(const ch of String(s).toLowerCase())r+=(ch in TRANSLIT?TRANSLIT[ch]:ch);return r}
+function lev(a,b){const m=a.length,n=b.length;if(Math.abs(m-n)>3)return 9;const d=[];for(let i=0;i<=m;i++)d[i]=[i];for(let j=0;j<=n;j++)d[0][j]=j;for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[m][n]}
+async function sha(s){
+  try{
+    if(crypto&&crypto.subtle){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('rona|'+s));
+      return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}
+  }catch(e){}
+  let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))>>>0;return 'x'+h.toString(16);
 }
-
-function seedChannels() {
-  SEED_CHANNELS.forEach(sc => {
-    if (!channels[sc.id]) {
-      const ch = {
-        name: sc.name, desc: sc.desc, type: sc.type,
-        owner: 'system', color: AVATAR_COLORS[3],
-        avatar: null, createdAt: 0, members: {}
-      };
-      channels[sc.id] = ch;
-      if (db) { db.ref('channels/' + sc.id).set(ch); }
-    }
-  });
-  if (!db) persistChannels();
-}
-
-function persistChannels() {
-  try { localStorage.setItem('ronachat_channels', JSON.stringify(channels)); } catch (e) {}
-}
-
-function demoNotify() {
-  renderAll();
-  demoMsgListeners.forEach(l => l.cb(loadDemoMsgs(l.id)));
-}
-
-function saveMyProfile() {
-  if (db) db.ref('users/' + me.uid).set(me);
-  try { localStorage.setItem('ronachat_me', JSON.stringify(me)); } catch (e) {}
-}
-
-function checkUsernameTaken(uname, ignoreUid) {
-  if (!uname) return Promise.resolve(false);
-  if (db) {
-    return db.ref('usernames/' + uname).once('value')
-      .then(s => s.exists() && s.val() !== ignoreUid)
-      .catch(() => false);
-  }
-  let reg = {};
-  try { reg = JSON.parse(localStorage.getItem('ronachat_usernames') || '{}'); } catch (e) {}
-  return Promise.resolve(!!(reg[uname] && reg[uname] !== ignoreUid));
-}
-
-function claimUsername(uname) {
-  if (!uname) return;
-  if (db) db.ref('usernames/' + uname).set(me.uid);
-  let reg = {};
-  try { reg = JSON.parse(localStorage.getItem('ronachat_usernames') || '{}'); } catch (e) {}
-  reg[uname] = me.uid;
-  try { localStorage.setItem('ronachat_usernames', JSON.stringify(reg)); } catch (e) {}
-}
-
-function releaseUsername(uname) {
-  if (!uname) return;
-  if (db) db.ref('usernames/' + uname).remove();
-  let reg = {};
-  try { reg = JSON.parse(localStorage.getItem('ronachat_usernames') || '{}'); } catch (e) {}
-  if (reg[uname] === me.uid) { delete reg[uname];
-    try { localStorage.setItem('ronachat_usernames', JSON.stringify(reg)); } catch (e) {} }
-}
-
-function createChannel(data, done) {
-  const ch = {
-    name: data.name, desc: data.desc || '', type: data.type,
-    owner: me.uid, color: data.color, avatar: data.avatar || null,
-    createdAt: Date.now(), members: {}
-  };
-  ch.members[me.uid] = true;
-  if (db) {
-    const ref = db.ref('channels').push();
-    ref.set(ch).then(() => done(ref.key));
-  } else {
-    ch.id = 'c_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    channels[ch.id] = ch;
-    persistChannels();
-    demoNotify();
-    done(ch.id);
-  }
-}
-
-function joinChannel(id) {
-  const ch = channels[id];
-  if (!ch || (ch.members && ch.members[me.uid])) return;
-  if (db) db.ref('channels/' + id + '/members/' + me.uid).set(true);
-  else { ch.members = ch.members || {}; ch.members[me.uid] = true; persistChannels(); renderAll(); }
-}
-
-function watchMessages(id, cb) {
-  stopWatchMessages();
-  if (db) {
-    const ref = db.ref('messages/' + id).limitToLast(200);
-    msgWatch = ref;
-    ref.on('value', s => cb(s.val() || {}), err =>
-      showWarn('Ошибка чтения сообщений: ' + (err.message || err)));
-  } else {
-    demoMsgListeners.push({ id: id, cb: cb });
-    cb(loadDemoMsgs(id));
-  }
-}
-
-function stopWatchMessages() {
-  if (db && msgWatch) msgWatch.off();
-  msgWatch = null;
-  demoMsgListeners = [];
-}
-
-function sendMessage(id, text) {
-  const msg = {
-    uid: me.uid, name: me.name, username: me.username || '',
-    color: me.color, avatar: me.avatar || null, text: text, ts: Date.now()
-  };
-  if (db) { db.ref('messages/' + id).push(msg); return; }
-  const arr = loadDemoMsgs(id);
-  arr.push(msg);
-  try { localStorage.setItem('ronachat_msgs_' + id, JSON.stringify(arr.slice(-500))); } catch (e) {}
-  demoNotify();
-  if (id === 'general') {
-    setTimeout(() => {
-      const reply = { uid: 'bot', name: 'Ассистент', username: '', color: '#8E9AA6',
-        avatar: null, text: BOT_REPLIES[Math.floor(Math.random() * BOT_REPLIES.length)], ts: Date.now() };
-      const a = loadDemoMsgs(id); a.push(reply);
-      try { localStorage.setItem('ronachat_msgs_' + id, JSON.stringify(a.slice(-500))); } catch (e) {}
-      demoNotify();
-    }, 900);
-  }
-}
-
-function loadDemoMsgs(id) {
-  try { return JSON.parse(localStorage.getItem('ronachat_msgs_' + id) || '[]'); }
-  catch (e) { return []; }
-}
-
-/* =====================================================
-   АВАТАРЫ
-   ===================================================== */
-function colorClass(color) {
-  const i = AVATAR_COLORS.indexOf(color);
-  return 'c' + (i < 0 ? 3 : i % AVATAR_COLORS.length);
-}
-
-function avatarEl(ch, extraClass) {
-  const div = document.createElement('div');
-  div.className = 'avatar ' + (extraClass || '');
-  if (ch.avatar) {
-    const img = document.createElement('img');
-    img.src = ch.avatar;
-    img.alt = '';
-    div.appendChild(img);
-  } else {
-    div.style.background = ch.color || AVATAR_COLORS[3];
-    div.textContent = (ch.name || '?').trim().charAt(0).toUpperCase();
-  }
-  return div;
-}
-
-/* Загрузка фото: сжимаем до 128x128 в JPEG, чтобы уместиться в базе */
-function fileToAvatar(file, cb) {
-  if (!file || !/^image\//.test(file.type)) return;
-  const reader = new FileReader();
-  reader.onload = e => {
-    const img = new Image();
-    img.onload = () => {
-      const c = document.createElement('canvas');
-      const s = Math.min(img.width, img.height);
-      c.width = c.height = 128;
-      c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 128, 128);
-      cb(c.toDataURL('image/jpeg', 0.82));
+function resizeImg(file,px,q){
+  return new Promise(res=>{
+    const img=new Image();img.onload=()=>{
+      const c=document.createElement('canvas');const side=Math.min(img.width,img.height);
+      c.width=c.height=px;const x=c.getContext('2d');
+      x.drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,px,px);
+      res(c.toDataURL('image/jpeg',q));URL.revokeObjectURL(img.src);
     };
-    img.src = e.target.result;
+    img.src=URL.createObjectURL(file);
+  });
+}
+function fmtTime(ts){const d=new Date(ts);return d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}
+function fmtDay(ts){const d=new Date(ts),now=new Date();
+  const s=n=>new Date(n.getFullYear(),n.getMonth(),n.getDate()).getTime();
+  if(s(d)===s(now))return T.today;
+  if(s(now)-s(d)===864e5)return T.yesterday;
+  return d.toLocaleDateString('ru-RU',{day:'numeric',month:'long'});}
+function initial(name){return (String(name||'?').trim()[0]||'?').toUpperCase()}
+
+/* ================== ЯЗЫК ИНТЕРФЕЙСА ================== */
+const I18N={
+  ru:{tagline:'Мессенджер в стиле Telegram',reg:'Регистрация',login:'Вход',
+    today:'Сегодня',yesterday:'Вчера',
+    noCdn:'Нет связи с CDN Firebase — проверьте интернет. Пока работает локальный демо-режим.',
+    noConfig:'Ключи Firebase не заданы: сообщения хранятся только у вас в браузере. <button class="ghost" id="btnCfg">Подключить базу</button>',
+    dbFail:'База Firebase не отвечает', denied:'Доступ к базе запрещён правилами. Откройте Realtime Database → Rules и опубликуйте открытые правила.',
+    connected:'Подключено к Firebase — чат общий для всех.',
+    searchPh:'Поиск каналов и чатов…', createBtn:'+ Создать канал / чат',
+    msgPh:'Сообщение…', noChats:'Пока пусто. Создайте канал или найдите чат.',
+    noRes:'Ничего не найдено. Попробуйте другое слово — поиск понимает опечатки, транслит и синонимы.',
+    chanNote:'Вы читаете канал. Писать может только владелец.',
+    bannedNote:'Вы забанены в этом чате и не можете писать.'},
+  en:{tagline:'Telegram-style messenger',reg:'Sign up',login:'Log in',
+    today:'Today',yesterday:'Yesterday',
+    noCdn:'Cannot reach Firebase CDN — check your connection. Local demo mode is active.',
+    noConfig:'Firebase keys are not set: messages stay in your browser only. <button class="ghost" id="btnCfg">Connect database</button>',
+    dbFail:'Firebase database is not responding', denied:'Access denied by database rules. Open Realtime Database → Rules and publish open rules.',
+    connected:'Connected to Firebase — the chat is shared with everyone.',
+    searchPh:'Search channels and chats…', createBtn:'+ Create channel / chat',
+    msgPh:'Message…', noChats:'Nothing yet. Create a channel or find a chat.',
+    noRes:'No results. Search handles typos, translit and synonyms.',
+    chanNote:'You are reading a channel. Only the owner can post.',
+    bannedNote:'You are banned in this chat and cannot write.'}
+};
+let T=I18N.ru;
+function applyLang(){T=I18N[ST.lang]||I18N.ru;
+  $$('[data-i18n]').forEach(el=>{const k=el.dataset.i18n;if(T[k])el.innerHTML=T[k]});
+  $('#search').placeholder=T.searchPh;$('#createBtn').textContent=T.createBtn;
+  $('#input').placeholder=T.msgPh;
+  document.documentElement.lang=ST.lang;
+  renderChats();if(CURCHAT)renderChatMeta();
+}
+
+/* ================== НАСТРОЙКИ ================== */
+const FONTS={system:'"PT Sans","Segoe UI",Arial,sans-serif',serif:'Georgia,"Times New Roman",serif',
+  mono:'Consolas,"Courier New",monospace',rounded:'"Trebuchet MS",Verdana,sans-serif'};
+const ACCENTS=['#2ea6ff','#7c5cff','#2fb380','#e8590c','#e64980','#f2a93b'];
+let ST={theme:'auto',accent:ACCENTS[0],font:'system',fs:16,lang:'ru',spell:true};
+try{Object.assign(ST,JSON.parse(localStorage.getItem('rona_settings')||'{}'))}catch(e){}
+function saveSettings(){localStorage.setItem('rona_settings',JSON.stringify(ST));applySettings()}
+function applySettings(){
+  const dark=ST.theme==='dark'||(ST.theme==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme=dark?'dark':'light';
+  document.documentElement.style.setProperty('--accent',ST.accent);
+  document.documentElement.style.setProperty('--fnt',FONTS[ST.font]||FONTS.system);
+  document.documentElement.style.setProperty('--fs',ST.fs+'px');
+  const inp=$('#input');if(inp)inp.spellcheck=!!ST.spell;
+}
+
+/* ================== ЛОКАЛЬНАЯ БАЗА (ДЕМО) ================== */
+let LOCALDB={};
+try{LOCALDB=JSON.parse(localStorage.getItem('rona_local_db')||'null')||{}}catch(e){LOCALDB={}}
+if(!LOCALDB.chats)LOCALDB.chats={general:{name:'Общий чат',type:'public',owner:'system',handle:'general',desc:'Открытый чат для всех',created:1,last:{t:'',ts:0}}};
+function lsave(){localStorage.setItem('rona_local_db',JSON.stringify(LOCALDB))}
+function lget(path){const p=path.split('/');let o=LOCALDB;for(const k of p){o=o?.[k];if(o===undefined)return null}return o}
+function lset(path,val){const p=path.split('/');let o=LOCALDB;for(let i=0;i<p.length-1;i++){o[p[i]]=o[p[i]]||{};o=o[p[i]]}o[p[p.length-1]]=val;lsave()}
+
+let DB=null;               // активная база (или null — демо)
+let DENIED=false;          // правила закрыли доступ
+
+/* ================== БАННЕР СОСТОЯНИЯ ================== */
+function setBanner(type,html){
+  const b=$('#banner');b.className=type;b.innerHTML=html;b.hidden=false;
+  if(type==='green')setTimeout(()=>b.hidden=true,3500);
+}
+
+/* ================== ПОДКЛЮЧЕНИЕ FIREBASE ================== */
+async function initDB(){
+  if(!window.firebase){setBanner('yellow',T.noCdn);return}
+  let cfg=null;
+  try{const saved=localStorage.getItem('rona_firebase_config');if(saved)cfg=JSON.parse(saved)}catch(e){}
+  if(!cfg&&!/PASTE_/.test(FIREBASE_CONFIG.apiKey))cfg=FIREBASE_CONFIG;
+  if(!cfg){setBanner('yellow',T.noConfig);
+    document.addEventListener('click',e=>{if(e.target.id==='btnCfg')openCfgDialog()});return}
+  try{firebase.initializeApp(cfg)}catch(e){/* уже создано */}
+  const cands=[];
+  if(cfg.databaseURL&&!/PASTE_/.test(cfg.databaseURL))cands.push(cfg.databaseURL);
+  const pid=cfg.projectId&&!/PASTE_/.test(cfg.projectId)?cfg.projectId:null;
+  if(pid){cands.push('https://'+pid+'-default-rtdb.firebaseio.com');
+    cands.push('https://'+pid+'-default-rtdb.europe-west1.firebasedatabase.app');}
+  let lastErr=null;
+  for(const url of [...new Set(cands)]){
+    const an='probe_'+Math.random().toString(36).slice(2);
+    try{
+      const app=firebase.initializeApp(cfg,an);
+      app.database(url);
+      await Promise.race([
+        app.database().ref('chats').limitToFirst(1).once('value'),
+        new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),6000))]);
+      DB=app.database();
+      setBanner('green',T.connected);
+      await seedGeneral();break;
+    }catch(e){
+      lastErr=e;
+      try{const a=firebase.apps.find(x=>x.name===an);if(a)a.delete()}catch(_){}
+      if(e&&String(e.code||e.message||'').includes('permission')){
+        DENIED=true;setBanner('red',T.denied+' ('+ (e.code||e.message||'') +')');break;}
+    }
+  }
+  if(!DB&&!DENIED){
+    setBanner('red',T.dbFail+(lastErr?' · '+String(lastErr.code||lastErr.message||''):''));
+  }
+  if(DB)startChatListener();
+  const me=sessionRestore();if(me)enterApp(me);
+}
+async function withTimeout(p,ms){return Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))])}
+async function seedGeneral(){
+  try{const s=await DB.ref('chats/general').once('value');
+    if(!s.exists())await DB.ref('chats/general').set({name:'Общий чат',type:'public',owner:'system',handle:'general',desc:'Открытый чат для всех',created:Date.now()});}catch(e){}
+}
+
+/* ================== ХРАНИЛИЕ (БАЗА ИЛИ ЛОКАЛЬНО) ================== */
+async function dbGet(path){if(DB){const s=await DB.ref(path).once('value');return s.val()||null}return lget(path)}
+async function dbSet(path,val){if(DB){await DB.ref(path).set(val)}else{lset(path,val)}}
+async function dbRemove(path){if(DB){await DB.ref(path).remove()}else{const p=path.split('/');let o=LOCALDB;for(let i=0;i<p.length-1;i++){o=o?.[p[i]];if(!o)return}delete o[p[p.length-1]];lsave()}}
+
+/* ================== СОСТОЯНИЕ ================== */
+let ME=null, CHATS={}, CURCHAT=null, MSGS=[], UNSUB=null;
+
+/* ================== ВХОД / РЕГИСТРАЦИЯ ================== */
+const UNRE=/^[a-z0-9_]{3,20}$/;
+function regColorInit(){$('#rColors').innerHTML=AV_COLORS.map((c,i)=>'<div class="cdot'+(i===3?' sel':'')+'" data-c="'+c+'" style="background:'+c+'"></div>').join('');
+  $('#rColors').onclick=e=>{if(!e.target.dataset.c)return;
+    $$('#rColors .cdot').forEach(d=>d.classList.remove('sel'));e.target.classList.add('sel');paintRegAvatar()};}
+let regAvatarData='';
+function paintRegAvatar(){const c=$('#rColors .sel')?.dataset.c||AV_COLORS[3];
+  const p=$('#regAvPrev');p.style.background=c;p.innerHTML=regAvatarData?'<img src="'+regAvatarData+'" alt="">':initial($('#rName').value||'?');}
+$('#rName').addEventListener('input',paintRegAvatar);
+$('#rAvatarFile').addEventListener('change',async e=>{
+  const f=e.target.files[0];if(!f)return;regAvatarData=await resizeImg(f,112,.72);paintRegAvatar();});
+
+$('#tabReg').onclick=()=>{$('#regForm').hidden=false;$('#logForm').hidden=true;
+  $('#tabReg').classList.add('active');$('#tabLog').classList.remove('active')};
+$('#tabLog').onclick=()=>{$('#logForm').hidden=false;$('#regForm').hidden=true;
+  $('#tabLog').classList.add('active');$('#tabReg').classList.remove('active')};
+
+async function doRegister(d){
+  if(!d.name.trim())return {ok:false,err:'Укажите имя'};
+  const key=d.username.toLowerCase();
+  if(!UNRE.test(key))return {ok:false,err:'Юзернейм: латиница, цифры, _, от 3 до 20 символов'};
+  if(d.pass.length<4)return {ok:false,err:'Пароль слишком короткий'};
+  if(d.pass!==d.pass2)return {ok:false,err:'Пароли не совпадают'};
+  const ex=await dbGet('users/'+key);
+  if(ex)return {ok:false,err:'Этот юзернейм уже занят'};
+  const user={username:d.username,name:d.name.trim(),pass:await sha(d.pass+'|'+key),
+    age:d.age||'',phone:d.phone||'',bio:d.bio||'',color:d.color,avatar:d.avatar||'',created:Date.now()};
+  await dbSet('users/'+key,user);
+  localStorage.setItem('rona_me',key);
+  return {ok:true,user};
+}
+async function doLogin(d){
+  const key=d.username.toLowerCase();const u=await dbGet('users/'+key);
+  if(!u)return {ok:false,err:'Такого юзернейма нет (или база не подключена)'};
+  if(await sha(d.pass+'|'+key)!==u.pass)return {ok:false,err:'Неверный пароль'};
+  localStorage.setItem('rona_me',key);
+  return {ok:true,user:u};
+}
+$('#regForm').addEventListener('submit',async e=>{
+  e.preventDefault();$('#regErr').textContent='';$('#regBtn').disabled=true;
+  try{
+    const r=await doRegister({name:$('#rName').value,username:$('#rUname').value.trim(),
+      pass:$('#rPass').value,pass2:$('#rPass2').value,age:$('#rAge').value,
+      phone:$('#rPhone').value.trim(),bio:$('#rBio').value.trim(),
+      color:$('#rColors .sel')?.dataset.c||AV_COLORS[3],avatar:regAvatarData});
+    if(!r.ok){$('#regErr').textContent=r.err;return}
+    enterApp(r.user);
+  }catch(err){$('#regErr').textContent='Ошибка: '+String(err.message||err)}
+  finally{$('#regBtn').disabled=false}
+});
+$('#logForm').addEventListener('submit',async e=>{
+  e.preventDefault();$('#logErr').textContent='';$('#logBtn').disabled=true;
+  try{
+    const r=await doLogin({username:$('#lUname').value.trim(),pass:$('#lPass').value});
+    if(!r.ok){$('#logErr').textContent=r.err;return}
+    enterApp(r.user);
+  }catch(err){$('#logErr').textContent='Ошибка: '+String(err.message||err)}
+  finally{$('#logBtn').disabled=false}
+});
+function sessionRestore(){
+  const key=localStorage.getItem('rona_me');if(!key)return null;
+  try{const u=JSON.parse(localStorage.getItem('rona_user_'+key)||'null');return u||null}catch(e){return null}
+}
+$('#btnLogout').onclick=()=>{localStorage.removeItem('rona_me');location.reload()};
+
+/* ================== ВХОД В ПРИЛОЖЕНИЕ ================== */
+function enterApp(user){
+  ME=user;localStorage.setItem('rona_user_'+user.username.toLowerCase(),JSON.stringify(user));
+  $('#auth').hidden=true;$('#app').hidden=false;
+  $('#meName').textContent=user.name;
+  $('#meUname').textContent='@'+user.username;
+  paintAvatar($('#meAv'),user);
+  applyLang();
+}
+function paintAvatar(el,user,size){
+  el.style.background=user.avatar?'#000':(user.color||'#8ab4d8');
+  el.innerHTML=user.avatar?'<img src="'+user.avatar+'" alt="">':esc(initial(user.name));
+}
+
+/* ================== СПИСОК ЧАТОВ И ПОИСК ================== */
+const SYNS={chat:['групп','group'],канал:['channel'],
+  'путешестви':['travel','тур'],'новости':['news','ньюс'],
+  абхазия:['abkhazia'],анапа:['anapa'],крым:['crimea']};
+function smartScore(q,chat){
+  const n=norm(chat.name),d=norm(chat.desc||''),h=norm(chat.handle||'');
+  const toks=q.split(/\s+/).filter(Boolean);if(!toks.length)return 0;
+  let total=0,matched=0;
+  for(const tok of toks){
+    let best=0;
+    for(const v of [tok,translit(tok)].filter(Boolean)){
+      if(n.startsWith(v))best=Math.max(best,6);
+      else if(n.includes(v))best=Math.max(best,4);
+      if(h.includes(v))best=Math.max(best,3);
+      if(d.includes(v))best=Math.max(best,2);
+      const words=n.split(/[^a-zа-я0-9]+/).filter(Boolean);
+      for(const w of words)if(lev(v,w)<=(v.length>4?2:1)&&Math.abs(v.length-w.length)<=2)best=Math.max(best,3);
+      const t2=norm(tok);
+      for(const syn of (SYNS[t2]||[])){const sv=norm(syn);
+        if(n.includes(sv)||d.includes(sv))best=Math.max(best,2);}
+    }
+    if(best>0){total+=best;matched++}
+  }
+  if(!matched)return 0;
+  return matched===toks.length?total:total*0.4;
+}
+function startChatListener(){
+  if(!DB){renderChats();return}
+  DB.ref('chats').on('value',s=>{CHATS=s.val()||{};renderChats();
+    if(CURCHAT)CURCHAT=CHATS[CURCHAT.id]||CURCHAT;});
+}
+function renderChats(){
+  const q=norm($('#search').value),list=$('#chatList');
+  const arr=Object.entries(CHATS).map(([id,c])=>({id,...c}));
+  if(q){
+    arr.forEach(c=>c._score=smartScore(q,c));
+    arr.sort((a,b)=>b._score-a._score);
+    var shown=arr.filter(c=>c._score>0);
+    if(!shown.length){list.innerHTML='<p class="mut" style="padding:14px">'+T.noRes+'</p>';return}
+  }else{
+    arr.sort((a,b)=>(b.last?.ts||b.created||0)-(a.last?.ts||a.created||0));
+    var shown=arr;
+  }
+  if(!shown.length){list.innerHTML='<p class="mut" style="padding:14px">'+T.noChats+'</p>';return}
+  list.innerHTML=shown.map(c=>{
+    const sel=CURCHAT&&CURCHAT.id===c.id?' sel':'';
+    return '<div class="chatrow'+sel+'" data-id="'+esc(c.id)+'">'+
+      '<div class="avatar" style="background:'+(c.photo?'#000':(c.color||'#8ab4d8'))+'">'+
+      (c.photo?'<img src="'+c.photo+'" alt="">':esc(initial(c.name)))+'</div>'+
+      '<div class="cr-main"><div class="cr-top"><div class="cr-name">'+esc(c.name)+'</div>'+
+      (c.type==='channel'?'<span class="cr-badge">'+(ST.lang==='ru'?'канал':'channel')+'</span>':'')+
+      '<span class="cr-time">'+(c.last?.ts?fmtTime(c.last.ts):'')+'</span></div>'+
+      '<div class="cr-prev">'+(c.last?.t?esc(c.last.t):(c.desc?esc(c.desc):''))+'</div></div></div>';
+  }).join('');
+}
+$('#search').addEventListener('input',renderChats);
+$('#chatList').addEventListener('click',e=>{
+  const row=e.target.closest('.chatrow');if(row)openChat(row.dataset.id);
+});
+$('#btnBack').onclick=()=>{$('#chatView').classList.remove('show');CURCHAT=null;renderChats()};
+
+/* ================== ЧАТ ================== */
+async function openChat(id){
+  const c=await dbGet('chats/'+id);if(!c)return;
+  CURCHAT={id,...c};
+  $('#chatView').classList.add('show');
+  MSGS=[];
+  dbSet('chats/'+id+'/members/'+ME.username.toLowerCase(),ME.name).catch(()=>{});
+  if(DB&&UNSUB){UNSUB();UNSUB=null}
+  if(DB){UNSUB=DB.ref('messages/'+id).limitToLast(200).on('value',s=>{
+    MSGS=Object.entries(s.val()||{}).map(([k,v])=>({key:k,...v})).sort((a,b)=>a.ts-b.ts);
+    renderMsgs();});}
+  else{MSGS=Object.entries(lget('messages/'+id)||{}).map(([k,v])=>({key:k,...v})).sort((a,b)=>a.ts-b.ts);}
+  renderChatMeta();renderMsgs();renderChats();
+}
+function renderChatMeta(){
+  if(!CURCHAT)return;
+  $('#chatTitle').textContent=CURCHAT.name;
+  $('#chatSub').textContent=CURCHAT.type==='channel'?('@'+(CURCHAT.handle||'')+' · канал'):(CURCHAT.desc||'');
+  paintAvatar($('#chatAv'),CURCHAT);
+  $('#btnEditChat').hidden=!(CURCHAT.owner===ME.username);
+  const canPost=CURCHAT.type==='public'||CURCHAT.owner===ME.username||isMod();
+  $('#composer').style.display=canPost?'flex':'none';
+  $('#chanNote').hidden=canPost;
+  if(!canPost)$('#chanNote').textContent=T.chanNote;
+}
+function isMod(){return CURCHAT&&CURCHAT.mods&&CURCHAT.mods[ME.username.toLowerCase()]}
+function canDelete(m){return m.u===ME.username||CURCHAT.owner===ME.username||isMod()}
+function renderMsgs(){
+  const box=$('#msgs');let lastDay='';
+  box.innerHTML='';
+  if(CURCHAT.type==='channel')box.style.paddingBottom='20px';
+  for(const m of MSGS){
+    const day=fmtDay(m.ts);
+    if(day!==lastDay){const d=document.createElement('div');d.className='daysep';d.textContent=day;box.appendChild(d);lastDay=day}
+    const out=m.u===ME.username;
+    const row=document.createElement('div');row.className='msgrow'+(out?' out':'');
+    const av=document.createElement('div');av.className='avatar';
+    av.style.background=m.a?'#000':(m.c||'#8ab4d8');
+    av.innerHTML=m.a?'<img src="'+m.a+'" alt="">':esc(initial(m.n));
+    const b=document.createElement('div');b.className='msg '+(out?'out':'in');
+    if(!out&&CURCHAT.type!=='channel'){const nm=document.createElement('div');nm.className='mname';nm.textContent=m.n;b.appendChild(nm)}
+    const tt=document.createElement('div');tt.textContent=m.t;b.appendChild(tt);
+    const tm=document.createElement('div');tm.className='mtime';tm.textContent=fmtTime(m.ts);b.appendChild(tm);
+    if(canDelete(m)){
+      const x=document.createElement('button');x.className='del';x.textContent='✕';x.title='Удалить';
+      x.onclick=async()=>{if(!confirm('Удалить сообщение?'))return;
+        if(DB)await DB.ref('messages/'+CURCHAT.id+'/'+m.key).remove();
+        else{const p='messages/'+CURCHAT.id;const arr=lget(p)||{};delete arr[m.key];lset(p,arr);renderMsgs()}};
+      b.appendChild(x);
+    }
+    row.appendChild(av);row.appendChild(b);box.appendChild(row);
+  }
+  box.scrollTop=box.scrollHeight;
+}
+$('#input').addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();doSend()}});
+$('#input').addEventListener('input',()=>{const t=$('#input');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,120)+'px'});
+$('#sendBtn').onclick=doSend;
+async function doSend(){
+  const text=$('#input').value.trim();if(!text||!CURCHAT)return;
+  if(CURCHAT.type==='channel'&&CURCHAT.owner!==ME.username&&!isMod())return;
+  if(DB){
+    try{
+      const banned=await dbGet('chats/'+CURCHAT.id+'/banned/'+ME.username.toLowerCase());
+      if(banned){$('#chanNote').hidden=false;$('#chanNote').textContent=T.bannedNote;return}
+      await DB.ref('messages/'+CURCHAT.id).push({u:ME.username,n:ME.name,a:ME.avatar||'',c:ME.color||'#8ab4d8',t:text,ts:Date.now()});
+      await DB.ref('chats/'+CURCHAT.id+'/last').set({t:text.slice(0,90),ts:Date.now(),by:ME.name});
+      $('#input').value='';$('#input').style.height='auto';
+    }catch(e){setBanner('red','Не удалось отправить: '+String(e.code||e.message||e))}
+  }else{
+    const key='m'+Date.now();
+    const p='messages/'+CURCHAT.id;const arr=lget(p)||{};
+    arr[key]={u:ME.username,n:ME.name,a:ME.avatar||'',c:ME.color,t:text,ts:Date.now()};
+    lset(p,arr);
+    lset('chats/'+CURCHAT.id+'/last',{t:text.slice(0,90),ts:Date.now(),by:ME.name});
+    MSGS=Object.entries(arr).map(([k,v])=>({key:k,...v})).sort((a,b)=>a.ts-b.ts);
+    $('#input').value='';$('#input').style.height='auto';renderMsgs();renderChats();
+  }
+}
+
+/* ================== ДИАЛОГИ ================== */
+function openDlg(html){$('#dlg').innerHTML=html;$('#overlay').classList.remove('hidden')}
+function closeDlg(){$('#overlay').classList.add('hidden')}
+$('#overlay').addEventListener('click',e=>{if(e.target.id==='overlay')closeDlg()});
+
+function slugify(name){let r='';for(const ch of translit(name))r+=(/[a-z0-9]/.test(ch)?ch:'_');return (r.replace(/_+/g,'_').replace(/^_|_$/g,'')||'chat').slice(0,24)}
+
+async function openCreate(){
+  let avData='',col=AV_COLORS[0];
+  openDlg(`<h3>Новый канал / чат</h3>
+    <div class="flds">
+      <div class="radioType">
+        <label><input type="radio" name="ctype" value="public" checked> Публичный чат — пишут все</label>
+        <label><input type="radio" name="ctype" value="channel"> Канал — пишете только вы</label>
+      </div>
+      <div class="avpick">
+        <div class="avatar big" id="cAvPrev"></div>
+        <div class="avcol">
+          <label class="filebtn">Фото канала<input type="file" id="cAvatarFile" accept="image/*" hidden></label>
+          <div class="colorrow" id="cColors"></div>
+        </div>
+      </div>
+      <div><label>Название</label><input id="cName" placeholder="Например: Путешествия по Кавказу"></div>
+      <div><label>Юзернейм-ссылка @</label><input id="cHandle" placeholder="travel_caucasus"></div>
+      <div><label>Описание</label><textarea id="cDesc" rows="2"></textarea></div>
+      <p class="err" id="cErr"></p>
+    </div>
+    <div class="actions"><button class="ghost" id="cCancel">Отмена</button><button class="primary" id="cOk">Создать</button></div>`);
+  $('#cColors').innerHTML=AV_COLORS.map((c,i)=>'<div class="cdot'+(i===0?' sel':'')+'" data-c="'+c+'" style="background:'+c+'"></div>').join('');
+  const paint=()=>{const c=$('#cColors .sel').dataset.c;const p=$('#cAvPrev');
+    p.style.background=c;p.innerHTML=avData?'<img src="'+avData+'" alt="">':initial($('#cName').value||'?')};
+  $('#cColors').onclick=e=>{if(!e.target.dataset.c)return;$$('#cColors .cdot').forEach(d=>d.classList.remove('sel'));e.target.classList.add('sel');paint()};
+  $('#cName').addEventListener('input',()=>{if(!$('#cHandle').dataset.touched)$('#cHandle').value=slugify($('#cName').value);paint()});
+  $('#cHandle').addEventListener('input',()=>$('#cHandle').dataset.touched='1');
+  $('#cAvatarFile').addEventListener('change',async e=>{const f=e.target.files[0];if(f){avData=await resizeImg(f,128,.7);paint()}});
+  paint();
+  $('#cCancel').onclick=closeDlg;
+  $('#cOk').onclick=async()=>{
+    const name=$('#cName').value.trim(),handle=$('#cHandle').value.trim().toLowerCase(),
+      desc=$('#cDesc').value.trim(),type=document.querySelector('[name=ctype]:checked').value,
+      color=$('#cColors .sel').dataset.c;
+    if(name.length<2){$('#cErr').textContent='Название минимум 2 символа';return}
+    if(!/^[a-z0-9_]{3,24}$/.test(handle)){$('#cErr').textContent='Юзернейм: латиница/цифры/_ , 3–24 символа';return}
+    const busy=await dbGet('handles/'+handle);
+    if(busy){$('#cErr').textContent='Ссылка @'+handle+' уже занята';return}
+    const id='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    const chat={name,type,handle,desc,color,photo:avData,owner:ME.username,created:Date.now(),
+      mods:{[ME.username.toLowerCase()]:true},banned:{},members:{[ME.username.toLowerCase()]:ME.name}};
+    await dbSet('chats/'+id,chat);
+    await dbSet('handles/'+handle,id);
+    closeDlg();openChat(id);
   };
-  reader.readAsDataURL(file);
 }
+$('#createBtn').onclick=openCreate;
 
-/* Универсальный выбор: фото или цвет */
-function setupPicker(avatarElId, fileInputId, paletteId, getDraft, setDraft, rerender) {
-  const box = $(paletteId);
-  AVATAR_COLORS.forEach(c => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'swatch';
-    b.style.background = c;
-    b.addEventListener('click', () => {
-      setDraft({ avatar: null, color: c });
-      syncPickers(getDraft(), avatarElId, fileInputId, box);
-      rerender();
-    });
-    box.appendChild(b);
-  });
-  $(fileInputId).addEventListener('change', e => {
-    fileToAvatar(e.target.files[0], av => {
-      setDraft({ avatar: av, color: getDraft().color });
-      syncPickers(getDraft(), avatarElId, fileInputId, box);
-      rerender();
-      e.target.value = '';
-    });
-  });
-  syncPickers(getDraft(), avatarElId, fileInputId, box);
-}
-
-function syncPickers(draft, avatarElId, fileInputId, paletteBox) {
-  const av = $(avatarElId);
-  if (draft.avatar) {
-    av.innerHTML = '';
-    const img = document.createElement('img');
-    img.src = draft.avatar;
-    av.appendChild(img);
-  } else {
-    av.style.background = draft.color;
-    av.textContent = 'R';
-  }
-  paletteBox.querySelectorAll('.swatch').forEach(s =>
-    s.classList.toggle('sel', !draft.avatar && s.style.background === draft.color));
-}
-
-/* =====================================================
-   ВХОД И ПРОФИЛЬ
-   ===================================================== */
-function showWarn(text) {
-  const w = $('#configWarn');
-  w.textContent = text;
-  w.classList.remove('hidden');
-}
-
-function setErr(sel, text) { $(sel).textContent = text || ''; }
-
-function renderLoginAvatar() {
-  syncPickers({ avatar: null, color: $('#loginPalette').dataset.selected || AVATAR_COLORS[0] },
-    '#loginAvatar', '#loginPhoto', $('#loginPalette'));
-  $('#loginAvatar').textContent = ($('#nameInput').value.trim() || 'Р').charAt(0).toUpperCase();
-}
-
-function buildSwatches(boxId, onPick) {
-  const box = $(boxId);
-  box.innerHTML = '';
-  AVATAR_COLORS.forEach(c => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'swatch';
-    b.style.background = c;
-    b.addEventListener('click', () => onPick(c));
-    box.appendChild(b);
-  });
-}
-
-function doLogin() {
-  const name = $('#nameInput').value.trim();
-  const uname = norm($('#unameInput').value).replace(/^@/, '');
-  const age = parseInt($('#ageInput').value, 10);
-  const bio = $('#bioInput').value.trim();
-  const color = $('#loginPalette').dataset.selected || AVATAR_COLORS[0];
-  if (!name) { setErr('#loginErr', 'Введите имя.'); $('#nameInput').focus(); return; }
-  if (!UNAME_RE.test(uname)) { setErr('#loginErr', 'Юзернейм: 3–20 символов — латиница, цифры и _.'); return; }
-  if ($('#ageInput').value && (isNaN(age) || age < 5 || age > 120)) {
-    setErr('#loginErr', 'Возраст: число от 5 до 120.'); return;
-  }
-  setErr('#loginErr', '');
-  $('#loginBtn').disabled = true;
-  checkUsernameTaken(uname, null).then(taken => {
-    $('#loginBtn').disabled = false;
-    if (taken) { setErr('#loginErr', 'Юзернейм @' + uname + ' уже занят — придумайте другой.'); return; }
-    me = {
-      uid: 'u_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
-      name: name, username: uname,
-      age: isNaN(age) ? null : age,
-      bio: bio, color: color, avatar: loginAvatarDraft.avatar || null,
-      createdAt: Date.now()
-    };
-    claimUsername(uname);
-    saveMyProfile();
-    enterApp();
-  });
-}
-
-function enterApp() {
-  $('#login').classList.add('hidden');
-  $('#app').classList.remove('hidden');
-  $('#meName').textContent = me.name;
-  $('#meStatus').textContent = '@' + (me.username || 'профиль');
-  const av = $('#meAvatar');
-  if (me.avatar) {
-    av.innerHTML = '';
-    const img = document.createElement('img'); img.src = me.avatar; av.appendChild(img);
-    av.style.background = 'transparent';
-  } else {
-    av.textContent = me.name.charAt(0).toUpperCase();
-    av.className = 'avatar ' + colorClass(me.color);
-  }
-}
-
-function loadSavedProfile() {
-  try {
-    const saved = JSON.parse(localStorage.getItem('ronachat_me') || 'null');
-    if (saved && saved.name && saved.uid) {
-      me = saved;
-      if (db) db.ref('users/' + me.uid).once('value').then(s => {
-        if (s.exists()) { me = s.val(); me.uid = saved.uid; saveMyProfile(); enterApp(); }
-      });
-      enterApp();
+async function openEdit(){
+  if(!CURCHAT||CURCHAT.owner!==ME.username)return;
+  let avData=CURCHAT.photo||'';
+  const members=await dbGet('chats/'+CURCHAT.id+'/members')||{};
+  const mods=CURCHAT.mods||{},banned=CURCHAT.banned||{};
+  const memberList=Object.entries(members).map(([k,name])=>({k,name})).filter(m=>m.k!==CURCHAT.owner);
+  openDlg(`<h3>Настройки: ${esc(CURCHAT.name)}</h3>
+    <div class="flds">
+      <div class="avpick">
+        <div class="avatar big" id="eAvPrev">${CURCHAT.photo?'<img src="'+CURCHAT.photo+'">':esc(initial(CURCHAT.name))}</div>
+        <div class="avcol"><label class="filebtn">Сменить фото<input type="file" id="eAvatarFile" accept="image/*" hidden></label></div>
+      </div>
+      <div><label>Название</label><input id="eName" value="${esc(CURCHAT.name)}"></div>
+      <div><label>Юзернейм-ссылка @</label><input id="eHandle" value="${esc(CURCHAT.handle||'')}"></div>
+      <div><label>Описание</label><textarea id="eDesc" rows="2">${esc(CURCHAT.desc||'')}</textarea></div>
+      <div><label>Участники: модератор / бан</label><div id="eMembers">${memberList.map(m=>
+        '<div class="mrow"><div class="avatar" data-k="'+m.k+'" data-n="'+esc(m.name)+'">'+esc(initial(m.name))+'</div>'+
+        '<div class="mname2">'+esc(m.name)+'</div>'+
+        '<button class="mbtn'+(mods[m.k]?' on':'')+'" data-act="mod" data-k="'+m.k+'">мод</button>'+
+        '<button class="mbtn warn'+(banned[m.k]?' on':'')+'" data-act="ban" data-k="'+m.k+'">'+(banned[m.k]?'разбанить':'бан')+'</button></div>').join('')||
+        '<p class="mut">Пока никого (участники появятся, когда зайдут в чат)</p>'}</div></div>
+      <p class="err" id="eErr"></p>
+    </div>
+    <div class="actions"><button class="ghost" id="eDel">Удалить канал</button>
+      <div style="flex:1"></div><button class="ghost" id="eCancel">Отмена</button><button class="primary" id="eOk">Сохранить</button></div>`);
+  $('#eAvatarFile').addEventListener('change',async e=>{const f=e.target.files[0];
+    if(f){avData=await resizeImg(f,128,.7);$('#eAvPrev').style.background='#000';$('#eAvPrev').innerHTML='<img src="'+avData+'">'}});
+  $('#eCancel').onclick=closeDlg;
+  $('#eMembers').addEventListener('click',async e=>{
+    const b=e.target.closest('.mbtn');if(!b)return;
+    const k=b.dataset.k;
+    if(b.dataset.act==='mod'){
+      if(mods[k])delete mods[k];else mods[k]=true;
+      b.classList.toggle('on');
+    }else{
+      if(banned[k]){delete banned[k];b.classList.remove('on');b.textContent='бан'}
+      else{banned[k]=true;b.classList.add('on');b.textContent='разбанить'}
     }
-  } catch (e) {}
-}
-
-/* ---------- профиль: модальное окно ---------- */
-function openProfileModal() {
-  if (!me) return;
-  prevState = JSON.stringify(me);
-  pfDraft = { avatar: me.avatar || null, color: me.color };
-  $('#pfName').value = me.name;
-  $('#pfUname').value = me.username || '';
-  $('#pfAge').value = me.age == null ? '' : me.age;
-  $('#pfBio').value = me.bio || '';
-  setErr('#profileErr', '');
-  $('#profileModal').classList.remove('hidden');
-  renderPfAvatar();
-}
-
-function renderPfAvatar() {
-  syncPickers(pfDraft, '#pfAvatar', '#pfPhoto', $('#pfPalette'));
-  $('#pfAvatar').textContent = ($('#pfName').value.trim() || me.name || 'Р').charAt(0).toUpperCase();
-}
-
-function saveProfile() {
-  const name = $('#pfName').value.trim();
-  const uname = norm($('#pfUname').value).replace(/^@/, '');
-  const age = parseInt($('#pfAge').value, 10);
-  const bio = $('#pfBio').value.trim();
-  if (!name) { setErr('#profileErr', 'Имя не может быть пустым.'); return; }
-  if (!UNAME_RE.test(uname)) { setErr('#profileErr', 'Юзернейм: 3–20 символов — латиница, цифры и _.'); return; }
-  if ($('#pfAge').value && (isNaN(age) || age < 5 || age > 120)) {
-    setErr('#profileErr', 'Возраст: число от 5 до 120.'); return;
-  }
-  setErr('#profileErr', '');
-  const oldUname = me.username || '';
-  checkUsernameTaken(uname, me.uid).then(taken => {
-    if (taken) { setErr('#profileErr', 'Юзернейм @' + uname + ' уже занят.'); return; }
-    me.name = name; me.username = uname; me.age = isNaN(age) ? null : age;
-    me.bio = bio; me.color = pfDraft.color; me.avatar = pfDraft.avatar;
-    if (oldUname !== uname) { releaseUsername(oldUname); claimUsername(uname); }
-    saveMyProfile();
-    $('#profileModal').classList.add('hidden');
-    enterApp();
-    renderAll();
   });
-}
-
-/* =====================================================
-   КАНАЛЫ И ЧАТЫ
-   ===================================================== */
-function openCreateModal() {
-  chDraft = { avatar: null, color: AVATAR_COLORS[0], type: 'chat' };
-  $('#chName').value = '';
-  $('#chDesc').value = '';
-  setErr('#createErr', '');
-  document.querySelectorAll('.type-opt').forEach(o =>
-    o.classList.toggle('sel', o.dataset.type === 'chat'));
-  $('#createModal').classList.remove('hidden');
-  renderChAvatar();
-}
-
-function renderChAvatar() {
-  syncPickers(chDraft, '#chAvatar', '#chPhoto', $('#chPalette'));
-  $('#chAvatar').textContent = ($('#chName').value.trim() || '?').charAt(0).toUpperCase();
-}
-
-function doCreate() {
-  const name = $('#chName').value.trim();
-  const desc = $('#chDesc').value.trim();
-  if (!name) { setErr('#createErr', 'Введите название.'); return; }
-  setErr('#createErr', '');
-  $('#createOk').disabled = true;
-  createChannel({
-    name: name, desc: desc, type: chDraft.type,
-    color: chDraft.color, avatar: chDraft.avatar
-  }, id => {
-    $('#createOk').disabled = false;
-    $('#createModal').classList.add('hidden');
-    openChannel(id);
-  });
-}
-
-function setType(opt) {
-  chDraft.type = opt.dataset.type;
-  document.querySelectorAll('.type-opt').forEach(o =>
-    o.classList.toggle('sel', o === opt));
-}
-
-/* =====================================================
-   ПОИСК КАНАЛОВ И ЧАТОВ ПО НАЗВАНИЮ
-   Алгоритм: запрос нормализуется (пробелы, регистр) и делится
-   на слова. Каждое слово ищем в названии и описании канала:
-     - совпадение в НАЧАЛЕ названия даёт 3 балла;
-     - вхождение в название — 2 балла;
-     - вхождение в описание — 1 балл.
-   Результаты сортируются по убыванию суммарного балла,
-   при равном балле первыми показываются недавние каналы.
-   Так «Абх» найдёт «Абхазия:Routes» раньше, чем чат,
-   где «Абхазия» встречается только в описании.
-   ===================================================== */
-function searchChannels(list, query) {
-  const words = norm(query).split(/\s+/).filter(Boolean);
-  if (!words.length) return list.map(c => ({ ch: c, score: 0 }));
-  return list
-    .map(ch => {
-      const name = norm(ch.name), desc = norm(ch.desc);
-      let score = 0;
-      words.forEach(w => {
-        if (name.startsWith(w)) score += 3;
-        else if (name.includes(w)) score += 2;
-        else if (desc.includes(w)) score += 1;
-      });
-      return score ? { ch: ch, score: score } : null;
-    })
-    .filter(Boolean)
-    .sort((a, b) => b.score - a.score || (b.ch.createdAt || 0) - (a.ch.createdAt || 0));
-}
-
-/* =====================================================
-   ОТРИСОВКА СПИСКА
-   ===================================================== */
-function renderAll() {
-  renderChatList($('#search').value);
-  if (activeId) {
-    if (channels[activeId]) renderChatHead();
-    else { activeId = null; document.body.classList.remove('chat-open');
-      $('#chatWindow').classList.add('hidden'); $('#chatEmpty').classList.remove('hidden'); }
-  }
-}
-
-function chatSubtitle(ch) {
-  const n = ch.members ? Object.keys(ch.members).length : 0;
-  const word = n % 10 === 1 && n % 100 !== 11 ? 'участник' :
-    ([2, 3, 4].indexOf(n % 10) >= 0 && [12, 13, 14].indexOf(n % 100) < 0 ? 'участника' : 'участников');
-  return (ch.type === 'channel' ? 'Канал' : 'Публичный чат') + ' · ' + n + ' ' + word;
-}
-
-function renderChatList(filter) {
-  const list = $('#chatList');
-  list.textContent = '';
-  const entries = Object.keys(channels).map(id => {
-    const ch = channels[id];
-    return { id: id, ch: ch, mine: !!(ch.members && ch.members[me && me.uid]) };
-  });
-  const item = e => {
-    const ch = e.ch;
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'chat-item' + (activeId === e.id ? ' active' : '');
-    btn.appendChild(avatarEl(ch, colorClass(ch.color)));
-    const mid = document.createElement('div');
-    mid.className = 'chat-mid';
-    const nm = document.createElement('div');
-    nm.className = 'chat-name';
-    const nmSpan = document.createElement('span');
-    nmSpan.textContent = ch.name;
-    nmSpan.style.overflow = 'hidden';
-    nmSpan.style.textOverflow = 'ellipsis';
-    nm.appendChild(nmSpan);
-    const badge = document.createElement('span');
-    badge.className = 'badge ' + (ch.type === 'channel' ? 'chan' : 'chat');
-    badge.textContent = ch.type === 'channel' ? 'канал' : 'чат';
-    nm.appendChild(badge);
-    const pv = document.createElement('div');
-    pv.className = 'chat-preview';
-    const last = previews[e.id] || null;
-    pv.textContent = last ? (last.uid === me.uid ? 'Вы: ' + last.text : last.text) : 'Нет сообщений';
-    mid.appendChild(nm); mid.appendChild(pv);
-    btn.appendChild(mid);
-    if (last) {
-      const tm = document.createElement('div');
-      tm.className = 'chat-time';
-      tm.textContent = fmtPreviewTime(last.ts);
-      btn.appendChild(tm);
-    }
-    btn.addEventListener('click', () => openChannel(e.id));
-    return btn;
+  $('#eDel').onclick=async()=>{
+    if(!confirm('Удалить канал вместе с сообщениями? Действие необратимо.'))return;
+    if(CURCHAT.handle)await dbRemove('handles/'+CURCHAT.handle);
+    await dbRemove('chats/'+CURCHAT.id);if(DB)await dbRemove('messages/'+CURCHAT.id);
+    closeDlg();$('#chatView').classList.remove('show');CURCHAT=null;renderChats();
   };
-  const q = $('#search').value;
-  if (q.trim()) {
-    const res = searchChannels(entries.map(e => Object.assign({ id: e.id }, e.ch)), q);
-    if (!res.length) {
-      const d = document.createElement('div');
-      d.className = 'no-result';
-      d.textContent = 'Ничего не найдено по запросу «' + q.trim() + '». Попробуйте другое название или создайте канал.';
-      list.appendChild(d);
-    } else {
-      const t = document.createElement('div');
-      t.className = 'list-title';
-      t.textContent = 'Найдено: ' + res.length;
-      list.appendChild(t);
-      res.forEach(r => list.appendChild(item({ id: r.ch.id, ch: r.ch, mine: true })));
+  $('#eOk').onclick=async()=>{
+    const name=$('#eName').value.trim(),handle=$('#eHandle').value.trim().toLowerCase();
+    if(name.length<2){$('#eErr').textContent='Название минимум 2 символа';return}
+    if(!/^[a-z0-9_]{3,24}$/.test(handle)){$('#eErr').textContent='Юзернейм: латиница/цифры/_ , 3–24 символа';return}
+    if(handle!==CURCHAT.handle){
+      const busy=await dbGet('handles/'+handle);
+      if(busy&&busy!==CURCHAT.id){$('#eErr').textContent='Ссылка @'+handle+' уже занята';return}
+      if(CURCHAT.handle)await dbRemove('handles/'+CURCHAT.handle);
+      await dbSet('handles/'+handle,CURCHAT.id);
     }
-  } else {
-    const mine = entries.filter(e => e.mine);
-    const others = entries.filter(e => !e.mine);
-    const section = (title, arr) => {
-      if (!arr.length) return;
-      const t = document.createElement('div');
-      t.className = 'list-title';
-      t.textContent = title;
-      list.appendChild(t);
-      arr.forEach(e => list.appendChild(item(e)));
-    };
-    section('Мои чаты', mine);
-    section('Каталог — открытые каналы и чаты', others);
-  }
+    await dbSet('chats/'+CURCHAT.id,{name,handle,desc:$('#eDesc').value.trim(),photo:avData,mods,banned});
+    closeDlg();openChat(CURCHAT.id);
+  };
+}
+$('#btnEditChat').onclick=openEdit;
+
+/* ---- профиль ---- */
+$('#btnProfile').onclick=$('#meCard').onclick=async()=>{
+  if(!ME)return;
+  let avData=ME.avatar||'';
+  openDlg(`<h3>Мой профиль</h3>
+    <div class="flds">
+      <div class="avpick">
+        <div class="avatar big" id="pAvPrev">${ME.avatar?'<img src="'+ME.avatar+'">':esc(initial(ME.name))}</div>
+        <div class="avcol"><label class="filebtn">Сменить фото<input type="file" id="pAvatarFile" accept="image/*" hidden></label></div>
+      </div>
+      <div><label>Имя</label><input id="pName" value="${esc(ME.name)}"></div>
+      <div><label>Юзернейм</label><input id="pUname" value="${esc(ME.username)}"></div>
+      <div class="row2">
+        <div><label>Возраст</label><input id="pAge" type="number" value="${esc(ME.age||'')}"></div>
+        <div><label>Телефон</label><input id="pPhone" value="${esc(ME.phone||'')}"></div>
+      </div>
+      <div><label>О себе</label><textarea id="pBio" rows="2">${esc(ME.bio||'')}</textarea></div>
+      <p class="err" id="pErr"></p>
+    </div>
+    <div class="actions"><button class="ghost" id="pCancel">Отмена</button><button class="primary" id="pOk">Сохранить</button></div>`);
+  $('#pAvPrev').style.background=ME.color||'#8ab4d8';
+  $('#pAvatarFile').addEventListener('change',async e=>{const f=e.target.files[0];
+    if(f){avData=await resizeImg(f,112,.72);$('#pAvPrev').style.background='#000';$('#pAvPrev').innerHTML='<img src="'+avData+'">'}});
+  $('#pCancel').onclick=closeDlg;
+  $('#pOk').onclick=async()=>{
+    const name=$('#pName').value.trim(),uname=$('#pUname').value.trim().toLowerCase();
+    if(!name){$('#pErr').textContent='Укажите имя';return}
+    if(!UNRE.test(uname)){$('#pErr').textContent='Юзернейм: латиница/цифры/_ , 3–20 символов';return}
+    const oldKey=ME.username.toLowerCase();
+    if(uname!==oldKey){
+      const busy=await dbGet('users/'+uname);
+      if(busy){$('#pErr').textContent='Юзернейм занят';return}
+      const me2={...ME,username:uname,name,age:$('#pAge').value,phone:$('#pPhone').value.trim(),
+        bio:$('#pBio').value.trim(),avatar:avData,pass:ME.pass,color:ME.color,created:ME.created};
+      await dbSet('users/'+uname,me2);
+      await dbRemove('users/'+oldKey);
+      localStorage.removeItem('rona_me');localStorage.setItem('rona_me',uname);
+      localStorage.removeItem('rona_user_'+oldKey);
+      ME=me2;localStorage.setItem('rona_user_'+uname,JSON.stringify(me2));
+    }else{
+      const me2={...ME,name,age:$('#pAge').value,phone:$('#pPhone').value.trim(),bio:$('#pBio').value.trim(),avatar:avData};
+      await dbSet('users/'+oldKey,me2);ME=me2;
+      localStorage.setItem('rona_user_'+oldKey,JSON.stringify(me2));
+    }
+    $('#meName').textContent=ME.name;$('#meUname').textContent='@'+ME.username;
+    paintAvatar($('#meAv'),ME);
+    closeDlg();
+  };
+};
+
+/* ---- настройки ---- */
+$('#btnSettings').onclick=()=>{
+  openDlg(`<h3>Настройки</h3>
+    <div class="setrow"><span>Тема</span><select id="sTheme">
+      <option value="auto"${ST.theme==='auto'?' selected':''}>Как в системе</option>
+      <option value="light"${ST.theme==='light'?' selected':''}>Светлая</option>
+      <option value="dark"${ST.theme==='dark'?' selected':''}>Тёмная</option></select></div>
+    <div class="setrow"><span>Акцент</span><div class="swatches">${ACCENTS.map(c=>
+      '<div class="sw'+(ST.accent===c?' sel':'')+'" data-c="'+c+'" style="background:'+c+'"></div>').join('')}</div></div>
+    <div class="setrow"><span>Шрифт</span><select id="sFont">
+      <option value="system"${ST.font==='system'?' selected':''}>Классический</option>
+      <option value="serif"${ST.font==='serif'?' selected':''}>С засечками</option>
+      <option value="mono"${ST.font==='mono'?' selected':''}>Моноширинный</option>
+      <option value="rounded"${ST.font==='rounded'?' selected':''}>Округлый</option></select></div>
+    <div class="setrow"><span>Размер текста</span><input id="sFs" type="range" min="13" max="21" value="${ST.fs}"></div>
+    <div class="setrow"><span>Язык интерфейса</span><select id="sLang">
+      <option value="ru"${ST.lang==='ru'?' selected':''}>Русский</option>
+      <option value="en"${ST.lang==='en'?' selected':''}>English</option></select></div>
+    <div class="setrow"><span>Проверка орфографии в поле ввода</span><input id="sSpell" type="checkbox"${ST.spell?' checked':''}></div>
+    <div class="actions" style="margin-top:14px"><button class="primary" id="sClose">Готово</button></div>`);
+  $('#sTheme').onchange=e=>{ST.theme=e.target.value;saveSettings()};
+  $('#sFont').onchange=e=>{ST.font=e.target.value;saveSettings()};
+  $('#sFs').oninput=e=>{ST.fs=+e.target.value;saveSettings()};
+  $('#sLang').onchange=e=>{ST.lang=e.target.value;saveSettings();applyLang()};
+  $('#sSpell').onchange=e=>{ST.spell=e.target.checked;saveSettings()};
+  $('#dlg').addEventListener('click',e=>{const s=e.target.closest('.sw');if(!s)return;
+    $$('.sw').forEach(x=>x.classList.remove('sel'));s.classList.add('sel');
+    ST.accent=s.dataset.c;saveSettings()});
+  $('#sClose').onclick=closeDlg;
+};
+
+/* ---- окно подключения базы ---- */
+function openCfgDialog(){
+  openDlg(`<h3>Подключить базу Firebase</h3>
+    <p class="mut" style="margin-bottom:10px">Вставьте конфиг из консоли Firebase (Настройки проекта → Config). Он сохранится в этом браузере.</p>
+    <textarea id="cfgText" rows="7" placeholder='const firebaseConfig = { apiKey: "AIza…", … };'></textarea>
+    <p class="err" id="cfgErr"></p>
+    <div class="actions"><button class="ghost" id="cfgCancel">Позже</button><button class="primary" id="cfgOk">Подключить</button></div>`);
+  $('#cfgCancel').onclick=closeDlg;
+  $('#cfgOk').onclick=()=>{
+    const txt=$('#cfgText').value;
+    const m=txt.match(/\{[\s\S]*\}/);
+    if(!m){$('#cfgErr').textContent='Не нашёл фигурные скобки с конфигом';return}
+    try{
+      const cfg=JSON.parse(m[0]);
+      if(!cfg.apiKey||!cfg.projectId)throw new Error('нет apiKey или projectId');
+      localStorage.setItem('rona_firebase_config',JSON.stringify(cfg));
+      location.reload();
+    }catch(e){$('#cfgErr').textContent='Не похоже на конфиг: '+e.message}
+  };
 }
 
-/* =====================================================
-   ОТКРЫТЫЙ ЧАТ
-   ===================================================== */
-function openChannel(id) {
-  const ch = channels[id];
-  if (!ch || !me) return;
-  activeId = id;
-  joinChannel(id);
-  $('#chatEmpty').classList.add('hidden');
-  $('#chatWindow').classList.remove('hidden');
-  document.body.classList.add('chat-open');
-  renderChatHead();
-  $('#messages').textContent = '';
-  $('#msgInput').disabled = false;
-  $('#msgInput').placeholder = 'Сообщение';
-  $('#msgInput').value = '';
-  $('#msgInput').style.height = 'auto';
-  $('#sendBtn').disabled = false;
-  watchMessages(id, msgs => { if (activeId === id) renderMessages(msgs); });
-  renderChatList($('#search').value);
-}
-
-function renderChatHead() {
-  const ch = channels[activeId];
-  if (!ch) return;
-  const av = $('#chatAvatar');
-  if (ch.avatar) {
-    av.innerHTML = '';
-    const img = document.createElement('img'); img.src = ch.avatar; av.appendChild(img);
-    av.style.background = 'transparent';
-  } else {
-    av.textContent = ch.name.charAt(0).toUpperCase();
-    av.className = 'avatar ' + colorClass(ch.color);
-  }
-  $('#chatName').textContent = ch.name;
-  $('#chatDesc').textContent = chatSubtitle(ch);
-  const canPost = ch.type !== 'channel' || ch.owner === me.uid;
-  $('#msgInput').disabled = !canPost;
-  $('#sendBtn').disabled = !canPost;
-  $('#msgInput').placeholder = canPost ? 'Сообщение' : 'В канале пишет только владелец';
-}
-
-function renderMessages(msgs) {
-  const wrap = $('#messages');
-  wrap.textContent = '';
-  const arr = Object.keys(msgs).map(k => msgs[k]).filter(m => m && typeof m.text === 'string')
-    .sort((a, b) => (a.ts || 0) - (b.ts || 0));
-  let lastDay = null;
-  arr.forEach(m => {
-    const day = new Date(m.ts).toDateString();
-    if (day !== lastDay) {
-      lastDay = day;
-      const d = document.createElement('div');
-      d.className = 'day';
-      d.textContent = fmtDate(m.ts);
-      wrap.appendChild(d);
-    }
-    const own = m.uid === me.uid;
-    const row = document.createElement('div');
-    row.className = 'msg-row' + (own ? ' own' : '');
-    if (!own) {
-      const av = avatarEl({ name: m.name || 'Гость', color: m.color, avatar: m.avatar }, 'msg-av ' + colorClass(m.color));
-      row.appendChild(av);
-    }
-    const b = document.createElement('div');
-    b.className = 'msg ' + (own ? 'own' : 'other');
-    if (!own) {
-      const nm = document.createElement('div');
-      nm.className = 'msg-name';
-      nm.textContent = (m.name || 'Гость') + (m.username ? ' · @' + m.username : '');
-      b.appendChild(nm);
-    }
-    const tx = document.createElement('div');
-    tx.className = 'msg-text';
-    tx.textContent = m.text;
-    const tm = document.createElement('div');
-    tm.className = 'msg-time';
-    tm.textContent = fmtTime(m.ts);
-    b.appendChild(tx);
-    b.appendChild(tm);
-    row.appendChild(b);
-    wrap.appendChild(row);
-  });
-  wrap.scrollTop = wrap.scrollHeight;
-}
-
-$('#backBtn').addEventListener('click', () => {
-  document.body.classList.remove('chat-open');
-  activeId = null;
-  stopWatchMessages();
-  renderChatList($('#search').value);
-});
-
-/* =====================================================
-   ФОРМА СООБЩЕНИЯ
-   ===================================================== */
-$('#msgForm').addEventListener('submit', e => {
-  e.preventDefault();
-  const input = $('#msgInput');
-  const text = input.value.trim().slice(0, 1000);
-  if (!text || !activeId) return;
-  sendMessage(activeId, text);
-  input.value = '';
-  input.style.height = 'auto';
-  input.focus();
-  renderChatList($('#search').value);
-});
-
-$('#msgInput').addEventListener('input', function () {
-  this.style.height = 'auto';
-  this.style.height = Math.min(this.scrollHeight, 140) + 'px';
-});
-
-/* =====================================================
-   ПОДПИСКИ НА ПРЕВЬЮ СПИСКА
-   ===================================================== */
-function subscribePreviews() {
-  if (!db) return;
-  Object.keys(channels).forEach(id => {
-    const ref = db.ref('messages/' + id).limitToLast(1);
-    ref.on('value', s => {
-      s.forEach(c => {
-        const m = c.val();
-        previews[id] = { uid: m.uid, text: m.text, ts: m.ts };
-        renderChatList($('#search').value);
-      });
-    });
+/* ================== САМОПРОВЕРКА (только для теста) ================== */
+if(location.hash==='#selftest'){
+  addEventListener('load',async()=>{
+    const out=document.body.appendChild(document.createElement('pre'));out.id='test';
+    try{
+      const r1=await doRegister({name:'Тест Тестов',username:'tester_'+Date.now().toString(36),pass:'1234',pass2:'1234',age:'30',color:'#65aadd',avatar:'',bio:'тест'});
+      if(r1.ok)enterApp(r1.user);
+      const r2=await doCreate('Абхазия Routes','channel','abkhazia_routes','экскурсии по Абхазии');
+      const r3=await doCreate('Путешествия и новости','public','travel_news','все о поездках');
+      const score=smartScore('абх',Object.entries(CHATS).map(([id,c])=>({id,...c})).find(c=>c.handle==='abkhazia_routes'));
+      const score2=smartScore('абх',Object.entries(CHATS).map(([id,c])=>({id,...c})).find(c=>c.handle==='travel_news'));
+      const typo=smartScore('абхажия',Object.entries(CHATS).map(([id,c])=>({id,...c})).find(c=>c.handle==='abkhazia_routes'));
+      out.textContent=[r1.ok?'REG_OK':'REG_FAIL',r2.ok?'CHAT_OK':'CHAT_FAIL',
+        (score>score2)?'SEARCH_OK':'SEARCH_FAIL ('+score+'/'+score2+')',
+        (typo>0)?'FUZZY_OK':'FUZZY_FAIL'].join(' | ');
+    }catch(e){out.textContent='ОШИБКА '+e}
   });
 }
-
-/* =====================================================
-   ВРЕМЯ
-   ===================================================== */
-function fmtTime(ts) {
-  return new Date(ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-}
-function fmtDate(ts) {
-  const d = new Date(ts), t = new Date();
-  if (d.toDateString() === t.toDateString()) return 'Сегодня';
-  const y = new Date(t); y.setDate(y.getDate() - 1);
-  if (d.toDateString() === y.toDateString()) return 'Вчера';
-  return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
-}
-function fmtPreviewTime(ts) {
-  const d = new Date(ts), t = new Date();
-  if (d.toDateString() === t.toDateString()) return fmtTime(ts);
-  return d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
+async function doCreate(name,type,handle,desc){
+  const id='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const chat={name,type,handle,desc,color:AV_COLORS[0],photo:'',owner:ME.username,
+    created:Date.now(),mods:{[ME.username.toLowerCase()]:true},banned:{},members:{[ME.username.toLowerCase()]:ME.name}};
+  CHATS=CHATS||{};
+  await dbSet('chats/'+id,chat);await dbSet('handles/'+handle,id);
+  CHATS[id]=chat;
+  return {ok:true,id};
 }
 
-/* =====================================================
-   СОБЫТИЯ И ЗАПУСК
-   ===================================================== */
-$('#search').addEventListener('input', e => renderChatList(e.target.value));
-$('#newChatBtn').addEventListener('click', openCreateModal);
-$('#createCancel').addEventListener('click', () => $('#createModal').classList.add('hidden'));
-$('#createOk').addEventListener('click', doCreate);
-document.querySelectorAll('.type-opt').forEach(o => o.addEventListener('click', () => setType(o)));
-$('#profileBtn').addEventListener('click', openProfileModal);
-$('#meInfo').addEventListener('click', openProfileModal);
-$('#profileCancel').addEventListener('click', () => $('#profileModal').classList.add('hidden'));
-$('#profileOk').addEventListener('click', saveProfile);
-$('#logoutBtn').addEventListener('click', () => { localStorage.removeItem('ronachat_me'); location.reload(); });
-$('#loginBtn').addEventListener('click', doLogin);
-$('#nameInput').addEventListener('input', renderLoginAvatar);
-$('#nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
-
-/* выбор аватара: вход */
-let loginAvatarDraft = { avatar: null, color: AVATAR_COLORS[0] };
-(function () {
-  const box = $('#loginPalette');
-  buildSwatches('#loginPalette', c => {
-    loginAvatarDraft = { avatar: null, color: c };
-    renderLoginAvatar();
-  });
-  $('#loginPhoto').addEventListener('change', e => {
-    fileToAvatar(e.target.files[0], av => {
-      loginAvatarDraft.avatar = av;
-      renderLoginAvatar();
-      e.target.value = '';
-    });
-  });
-  $('#loginPalette').dataset.selected = AVATAR_COLORS[0];
-  renderLoginAvatar();
-})();
-
-/* выбор аватара: создание канала */
-setupPicker('#chAvatar', '#chPhoto', '#chPalette',
-  () => chDraft, v => chDraft = v, renderChAvatar);
-
-/* выбор аватара: профиль */
-setupPicker('#pfAvatar', '#pfPhoto', '#pfPalette',
-  () => pfDraft, v => pfDraft = v, renderPfAvatar);
-
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') {
-    $('#createModal').classList.add('hidden');
-    $('#profileModal').classList.add('hidden');
-  }
-});
-
+/* ================== СТАРТ ================== */
+applySettings();
+regColorInit();paintRegAvatar();
+applyLang();
 initDB();
-loadSavedProfile();
 </script>
 </body>
 </html>
